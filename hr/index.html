@@ -22,6 +22,8 @@
 .pdf-preview h2{margin:0;line-height:1.2;overflow-wrap:anywhere}
 .pdf-preview .pdf-frame{flex:1 1 0;min-height:0;width:100%;border:1px solid #c5cec7;border-radius:6px;background:#f2f4f2}
 .pdf-preview-footer{margin:0;font-size:.88rem}
+.remember-email{display:flex;align-items:center;gap:.55rem;width:fit-content;margin:.65rem 0;cursor:pointer}
+.remember-email input{width:1.15rem;height:1.15rem;min-height:0;margin:0;padding:0;accent-color:#254e38}
 </style></head>
 <body><main>
 <div class="label">Garāžas Studija · HR</div><h1>Atvaļinājumi</h1>
@@ -32,6 +34,7 @@
 <form id="login"><div class="grid"><label>E-pasts<input type="email" name="email" autocomplete="username" required></label>
 <label>HR parole<input type="password" name="password" autocomplete="current-password" required></label></div>
 <p class="error" id="loginError" role="alert"></p>
+<label class="remember-email"><input type="checkbox" id="rememberLoginEmail">Atcerēties e-pastu šajā pārlūkā</label>
 <div class="actions"><button type="submit" disabled>Pieslēgties</button></div></form>
 <div class="actions"><button type="button" id="sendSetup" disabled>Iestatīt vai atjaunot HR paroli</button></div>
 <p class="muted" id="loginStatus" role="status"></p></section>
@@ -615,6 +618,22 @@ contractForm.onsubmit=async e=>{
 };
 
 const loginForm=q('login'),loginButton=loginForm.querySelector('button'),setupForm=q('setupForm'),setupButton=setupForm.querySelector('button');
+const rememberLoginEmail=q('rememberLoginEmail'),loginEmail=loginForm.elements.namedItem('email');
+const rememberedEmailKey='gs-hr-remembered-email-v1';
+function readRememberedEmail(){
+ try{
+  const saved=localStorage.getItem(rememberedEmailKey);
+  if(saved&&saved.length<=254){loginEmail.value=saved;rememberLoginEmail.checked=true}
+ }catch{}
+}
+function storeLoginEmail(email){
+ try{
+  if(rememberLoginEmail.checked&&email&&email.length<=254)localStorage.setItem(rememberedEmailKey,email);
+  else localStorage.removeItem(rememberedEmailKey);
+ }catch{}
+}
+rememberLoginEmail.onchange=()=>{if(!rememberLoginEmail.checked)storeLoginEmail('')};
+readRememberedEmail();
 const adminId='9b4a2673-d898-4719-bc8d-eb5c97351f7e', returnUrl='https://garazasstudija.lv/hr/';
 let recovery=null, recoveryTimer=null;
 q('sendSetup').disabled=false;
@@ -669,9 +688,9 @@ void recoveryEntry();
 loginButton.disabled=false;
 loginForm.onsubmit=async e=>{
  e.preventDefault();loginButton.disabled=true;q('loginError').textContent='';
- const secret=loginForm.elements.namedItem('password');
+ const secret=loginForm.elements.namedItem('password'),email=loginEmail.value.trim();
  try{
-  const result=await request('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email:val(loginForm,'email').trim(),password:secret.value}});
+  const result=await request('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email,password:secret.value}});
   const token=result.access_token;
   if(!token)throw new Error('Neizdevās pieslēgties.');
   const allowed=await request('/rest/v1/rpc/hr_private_test_access',{method:'POST',token,body:{}});
@@ -679,7 +698,7 @@ loginForm.onsubmit=async e=>{
   session=token;clearTimeout(sessionTimer);
   sessionTimer=setTimeout(()=>lock('Sesija beigusies. Pieslēdzies vēlreiz.'),1000*Math.min(3600,Number(result.expires_in)||3600));
   if(!await loadDb(token))return;
-  render();q('loginCard').hidden=true;q('workspace').hidden=false;q('openLeave').focus();
+  storeLoginEmail(email);render();q('loginCard').hidden=true;q('workspace').hidden=false;q('openLeave').focus();
  }catch(e){lock(e.message)}finally{secret.value='';loginButton.disabled=false}
 };
 q('signOut').onclick=()=>{
