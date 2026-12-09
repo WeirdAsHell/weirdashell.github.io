@@ -106,7 +106,8 @@
 </div></main>
 <dialog id="pdfPreview" class="pdf-preview" aria-labelledby="pdfPreviewTitle">
 <div class="section-head"><h2 id="pdfPreviewTitle">PDF priekšskatījums</h2><button id="closePdfPreview" type="button" autofocus>Aizvērt</button></div>
-<p class="pdf-preview-footer">Ja fails šeit nerādās, <a id="openPdfTab" target="_blank" rel="noopener noreferrer">atver PDF jaunā cilnē</a>. HR kartīte paliks atvērta.</p>
+<p id="pdfPreviewStatus" role="status" class="pdf-preview-footer"></p>
+<p id="pdfPreviewLinks" class="pdf-preview-footer" hidden><a id="savePdfCopy" target="_blank" rel="noopener noreferrer">Lejupielādēt PDF</a> · <a id="openPdfTab" target="_blank" rel="noopener noreferrer">Atvērt jaunā cilnē</a></p>
 <div id="pdfPreviewFrame" class="pdf-frame"></div>
 </dialog>
 <script id="logic">
@@ -502,27 +503,45 @@ async function loadContracts(pid,epoch,token){
    body.append(el('strong',d.title),el('br'),el('small',contractKinds[d.kind]+' · '+fmt.format(date(d.document_date))+' · '+d.original_name));
    const actions=el('div',null,'actions');
    if(d.object_name.endsWith('.pdf'))actions.append(btn('Apskatīt PDF',()=>void previewContract(d,pid,epoch,token)));
-   actions.append(btn('Lejupielādēt',()=>void downloadContract(d,pid,epoch,token)));
+   else actions.append(btn('Lejupielādēt',()=>void downloadContract(d,pid,epoch,token)));
    line.append(body,actions);contractList.append(line);
   }
   return true;
  }catch{if(contractSlot(pid,epoch,token))docStatus('Dokumentu sarakstu neizdevās ielādēt. Atver kartīti vēlreiz.',true);return false}
 }
-const pdfDialog=q('pdfPreview'),pdfFrame=q('pdfPreviewFrame'),pdfExternal=q('openPdfTab');
-let pdfUrl=null,pdfAttempt=0;
-function closePdf(){
- pdfAttempt++;
- if(pdfDialog.open)pdfDialog.close();
- pdfFrame.replaceChildren();pdfExternal.removeAttribute('href');
- if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;
- q('pdfPreviewTitle').textContent='PDF priekšskatījums';
+const pdfDialog=q('pdfPreview'),pdfFrame=q('pdfPreviewFrame'),pdfExternal=q('openPdfTab'),pdfSave=q('savePdfCopy');
+const pdfStatus=q('pdfPreviewStatus'),pdfLinks=q('pdfPreviewLinks'),pdfKey='gsHrPdfPreview';
+let pdfUrl=null,pdfAttempt=0,pdfEntry=null,pdfReturning=false;
+function clearStalePdfEntry(){
+ const state=history.state;
+ if(state?.[pdfKey]){
+  const next={...state};delete next[pdfKey];history.replaceState(next,'');
+ }
 }
-q('closePdfPreview').onclick=closePdf;
+clearStalePdfEntry();
+function closePdf(goBack=true){
+ const shouldBack=goBack&&pdfEntry&&history.state?.[pdfKey]===pdfEntry;
+ pdfEntry=null;pdfAttempt++;
+ if(pdfDialog.open)pdfDialog.close();
+ pdfFrame.replaceChildren();pdfExternal.removeAttribute('href');pdfSave.removeAttribute('href');pdfSave.removeAttribute('download');
+ if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;
+ pdfLinks.hidden=true;pdfStatus.textContent='';q('pdfPreviewTitle').textContent='PDF priekšskatījums';
+ if(shouldBack){pdfReturning=true;history.back()}
+}
+window.addEventListener('popstate',()=>{
+ pdfReturning=false;
+ if(pdfEntry&&history.state?.[pdfKey]!==pdfEntry)closePdf(false);
+ if(!pdfEntry)clearStalePdfEntry();
+});
+q('closePdfPreview').onclick=()=>closePdf();
 pdfDialog.addEventListener('cancel',e=>{e.preventDefault();closePdf()});
 async function previewContract(d,pid,epoch,token){
- if(!contractSlot(pid,epoch,token))return;
- closePdf();const attempt=pdfAttempt;
- docStatus('Atver PDF…');
+ if(!contractSlot(pid,epoch,token)||pdfDialog.open||pdfReturning)return;
+ // Safari may skip JS-only history entries; register this directly on the trusted click, before fetching the PDF.
+ const entry=id();try{history.pushState({...history.state,[pdfKey]:entry},'');pdfEntry=entry}catch{}
+ const attempt=++pdfAttempt;
+ q('pdfPreviewTitle').textContent=d.title;pdfStatus.textContent='Ielādē PDF…';
+ pdfDialog.showModal();q('closePdfPreview').focus();
  try{
   const response=await contractStorage(contractPath(d.object_name,'authenticated/'),token);
   if(!response.ok)throw Error();
@@ -534,13 +553,10 @@ async function previewContract(d,pid,epoch,token){
   viewer.referrerPolicy='no-referrer';
   viewer.style.cssText='display:block;width:100%;height:100%;border:0';
   pdfFrame.replaceChildren(viewer);
-  pdfExternal.href=pdfUrl;
-  q('pdfPreviewTitle').textContent=d.title;
-  pdfDialog.showModal();q('closePdfPreview').focus();docStatus('');
+  pdfExternal.href=pdfUrl;pdfSave.href=pdfUrl;pdfSave.download=d.original_name;
+  pdfLinks.hidden=false;pdfStatus.textContent='';
  }catch{
-  if(attempt===pdfAttempt&&contractSlot(pid,epoch,token)){
-   closePdf();docStatus('PDF neizdevās atvērt. Vari mēģināt to lejupielādēt.',true);
-  }
+  if(attempt===pdfAttempt&&contractSlot(pid,epoch,token))pdfStatus.textContent='PDF neizdevās atvērt. Aizver un pamēģini vēlreiz.';
  }
 }
 async function downloadContract(d,pid,epoch,token){
