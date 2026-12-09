@@ -2,7 +2,7 @@
 <html lang="lv">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://vxrzoywvqwoboqdtmysf.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Privātais HR tests | Garāžas Studija</title>
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src https://vxrzoywvqwoboqdtmysf.supabase.co https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Privātais HR tests | Garāžas Studija</title>
 <style>
 :root{color-scheme:light;--bg:#f4f2eb;--ink:#252d27;--green:#294936;--line:#d5dbd1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:65rem;margin:auto;padding:1.5rem}h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1.05;margin:.25rem 0 1rem}h2{font-size:1.2rem;margin:.25rem 0 1rem}.label{color:var(--green);font-weight:750;letter-spacing:.08em;text-transform:uppercase}.card{background:white;border:1px solid var(--line);border-radius:1rem;padding:1rem;margin-block:1rem}.demo{background:#fff3ce;padding:.75rem;border-radius:.6rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem}label{display:grid;gap:.2rem;font-weight:650}input,select,button{font:inherit;border:1px solid #6c7f70;border-radius:.5rem;padding:.45rem;background:white;color:var(--ink);min-width:0}button{cursor:pointer;font-weight:650;padding:.45rem .8rem}button[type=submit]{background:var(--green);color:white}.actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.7rem}.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid var(--line);padding:.65rem 0}.row .actions{margin:0}small{color:#485449}output{display:block;margin-top:.5rem}.error{color:#992318}summary{cursor:pointer}.muted{color:#485449}.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.22rem;margin-top:1rem}.tile{min-height:2.55rem;background:#f5f6f1;border-radius:.3rem;text-align:center;padding:.3rem .1rem}.tile.active{background:#c9e6d3;font-weight:bold}.tile small{display:block;font-size:.7rem}.tile.blank{background:transparent}.week{text-align:center;font-size:.78rem}
 .tile.holiday{box-shadow:inset 0 0 0 2px #a76e13;background:#fff0ce}.tile.holiday.active{background:#e2edca}.tile small.holiday-marker{color:#694506;font-weight:750}.holiday-list{margin:.65rem 0 0;padding-left:1.25rem;font-size:.88rem;color:#694506}
@@ -22,6 +22,12 @@
 .pdf-preview h2{margin:0;line-height:1.2;overflow-wrap:anywhere}
 .pdf-preview .pdf-frame{flex:1 1 0;min-height:0;width:100%;border:1px solid #c5cec7;border-radius:6px;background:#f2f4f2}
 .pdf-preview-footer{margin:0;font-size:.88rem}
+.pdf-preview .pdf-frame{overflow:auto;overscroll-behavior:contain}
+.pdf-frame canvas{display:block;width:auto;max-width:100%;height:auto;margin:0 auto;background:white}
+.pdf-pages{display:flex;align-items:center;justify-content:center;gap:.45rem;flex-wrap:wrap}
+.pdf-pages[hidden]{display:none}
+.pdf-pages button{padding:.35rem .65rem}
+.pdf-count{font-variant-numeric:tabular-nums}
 .remember-email{display:flex;align-items:center;gap:.55rem;width:fit-content;margin:.65rem 0;cursor:pointer}
 .remember-email input{width:1.15rem;height:1.15rem;min-height:0;margin:0;padding:0;accent-color:#254e38}
 </style></head>
@@ -111,7 +117,9 @@
 <div class="section-head"><h2 id="pdfPreviewTitle">PDF priekšskatījums</h2><button id="closePdfPreview" type="button" autofocus>Aizvērt</button></div>
 <p id="pdfPreviewStatus" role="status" class="pdf-preview-footer"></p>
 <p id="pdfPreviewLinks" class="pdf-preview-footer" hidden><a id="savePdfCopy" target="_blank" rel="noopener noreferrer">Lejupielādēt PDF</a> · <a id="openPdfTab" target="_blank" rel="noopener noreferrer">Atvērt jaunā cilnē</a></p>
-<div id="pdfPreviewFrame" class="pdf-frame"></div>
+<div id="pdfPages" class="pdf-pages" aria-label="PDF lapas" hidden>
+<button type="button" id="pdfPrev">‹ Iepriekšējā</button><span id="pdfCount" class="pdf-count" aria-live="polite"></span><button type="button" id="pdfNext">Nākamā ›</button></div>
+<div id="pdfPreviewFrame" class="pdf-frame" aria-label="PDF lapas attēls"></div>
 </dialog>
 <script id="logic">
 const DAY=86400000;
@@ -515,6 +523,68 @@ async function loadContracts(pid,epoch,token){
 const pdfDialog=q('pdfPreview'),pdfFrame=q('pdfPreviewFrame'),pdfExternal=q('openPdfTab'),pdfSave=q('savePdfCopy');
 const pdfStatus=q('pdfPreviewStatus'),pdfLinks=q('pdfPreviewLinks'),pdfKey='gsHrPdfPreview';
 let pdfUrl=null,pdfAttempt=0,pdfEntry=null,pdfReturning=false;
+let pdfLibrary=null,pdfLoad=null,pdfDocument=null,pdfRender=null,pdfPage=1,pdfPageRequest=0;
+const pdfPages=q('pdfPages'),pdfCount=q('pdfCount'),pdfPrev=q('pdfPrev'),pdfNext=q('pdfNext');
+const pdfLibBase='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/';
+const pdfChecksums={'pdf.min.mjs':'522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42','pdf.worker.min.mjs':'b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31'};
+async function verifiedPdfAsset(name){
+ const response=await fetch(pdfLibBase+name,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw Error('Viewer dependency unavailable');
+ const bytes=await response.arrayBuffer();
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ if(Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')!==pdfChecksums[name])throw Error('Viewer integrity check failed');
+ return bytes;
+}
+function loadPdfRenderer(){
+ if(pdfLibrary)return pdfLibrary;
+ pdfLibrary=(async()=>{
+  // Only public, pinned library files are fetched from the CDN. PDF bytes stay in this browser.
+  const [main,support]=await Promise.all([verifiedPdfAsset('pdf.min.mjs'),verifiedPdfAsset('pdf.worker.min.mjs')]);
+  const moduleUrl=URL.createObjectURL(new Blob([main],{type:'text/javascript'}));
+  const workerUrl=URL.createObjectURL(new Blob([support],{type:'text/javascript'}));
+  try{
+   const lib=await import(moduleUrl);
+   lib.GlobalWorkerOptions.workerSrc=workerUrl;
+   return lib;
+  }catch(e){URL.revokeObjectURL(workerUrl);throw e}
+  finally{URL.revokeObjectURL(moduleUrl)}
+ })().catch(e=>{pdfLibrary=null;throw e});
+ return pdfLibrary;
+}
+function resetPdfRenderer(){
+ pdfPageRequest++;pdfDocument=null;
+ if(pdfRender)pdfRender.cancel();pdfRender=null;
+ if(pdfLoad)void pdfLoad.destroy().catch(()=>{});pdfLoad=null;pdfPage=1;
+ pdfPages.hidden=true;pdfCount.textContent='';
+}
+async function renderPdfPage(number){
+ const doc=pdfDocument;
+ if(!doc||number<1||number>doc.numPages)return;
+ const requestId=++pdfPageRequest;
+ if(pdfRender)pdfRender.cancel();pdfRender=null;
+ pdfPage=number;pdfPages.hidden=doc.numPages===1;pdfCount.textContent=number+' / '+doc.numPages;
+ pdfPrev.disabled=number===1;pdfNext.disabled=number===doc.numPages;
+ pdfStatus.textContent='Ielādē '+number+'. lapu…';
+ try{
+  const page=await doc.getPage(number);
+  if(requestId!==pdfPageRequest||!pdfDialog.open)return;
+  const natural=page.getViewport({scale:1});
+  if(!(natural.width>0&&natural.height>0))throw Error('Invalid page size');
+  const width=Math.max(280,Math.min(1000,pdfFrame.clientWidth||650));
+  const scale=Math.min(width/natural.width*Math.min(2,window.devicePixelRatio||1),1850/natural.width,2300/natural.height);
+  const viewport=page.getViewport({scale}),canvas=el('canvas');
+  canvas.width=Math.max(1,Math.floor(viewport.width));canvas.height=Math.max(1,Math.floor(viewport.height));
+  if(!pdfPages.hidden)canvas.setAttribute('aria-label','PDF '+number+'. lapa');
+  const task=page.render({canvas,canvasContext:canvas.getContext('2d',{alpha:false}),viewport});
+  pdfRender=task;await task.promise;
+  if(requestId!==pdfPageRequest||!pdfDialog.open)return;
+  pdfRender=null;pdfFrame.replaceChildren(canvas);pdfFrame.scrollTop=0;pdfStatus.textContent='';
+ }catch{
+  if(requestId===pdfPageRequest&&pdfDialog.open){pdfFrame.replaceChildren();pdfStatus.textContent='Šo PDF lapu neizdevās parādīt. Vari saglabāt failu un atvērt atsevišķi.';}
+ }
+}
+pdfPrev.onclick=()=>void renderPdfPage(pdfPage-1);
+pdfNext.onclick=()=>void renderPdfPage(pdfPage+1);
 function clearStalePdfEntry(){
  const state=history.state;
  if(state?.[pdfKey]){
@@ -526,7 +596,7 @@ function closePdf(goBack=true){
  const shouldBack=goBack&&pdfEntry&&history.state?.[pdfKey]===pdfEntry;
  pdfEntry=null;pdfAttempt++;
  if(pdfDialog.open)pdfDialog.close();
- pdfFrame.replaceChildren();pdfExternal.removeAttribute('href');pdfSave.removeAttribute('href');pdfSave.removeAttribute('download');
+ resetPdfRenderer();pdfFrame.replaceChildren();pdfExternal.removeAttribute('href');pdfSave.removeAttribute('href');pdfSave.removeAttribute('download');
  if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;
  pdfLinks.hidden=true;pdfStatus.textContent='';q('pdfPreviewTitle').textContent='PDF priekšskatījums';
  if(shouldBack){pdfReturning=true;history.back()}
@@ -552,14 +622,16 @@ async function previewContract(d,pid,epoch,token){
   if(await data.slice(0,5).text()!=='%PDF-')throw Error();
   if(attempt!==pdfAttempt||!contractSlot(pid,epoch,token))return;
   pdfUrl=URL.createObjectURL(data.slice(0,data.size,'application/pdf'));
-  const viewer=el('iframe');viewer.title='PDF priekšskatījums';viewer.src=pdfUrl;
-  viewer.referrerPolicy='no-referrer';
-  viewer.style.cssText='display:block;width:100%;height:100%;border:0';
-  pdfFrame.replaceChildren(viewer);
   pdfExternal.href=pdfUrl;pdfSave.href=pdfUrl;pdfSave.download=d.original_name;
-  pdfLinks.hidden=false;pdfStatus.textContent='';
+  pdfLinks.hidden=false;
+  const [lib,bytes]=await Promise.all([loadPdfRenderer(),data.arrayBuffer()]);
+  if(attempt!==pdfAttempt||!contractSlot(pid,epoch,token))return;
+  const task=lib.getDocument({data:new Uint8Array(bytes),useWasm:false,useWorkerFetch:false,isEvalSupported:false,enableXfa:false,isOffscreenCanvasSupported:false});
+  pdfLoad=task;const loaded=await task.promise;
+  if(attempt!==pdfAttempt||!contractSlot(pid,epoch,token))return;
+  pdfDocument=loaded;await renderPdfPage(1);
  }catch{
-  if(attempt===pdfAttempt&&contractSlot(pid,epoch,token))pdfStatus.textContent='PDF neizdevās atvērt. Aizver un pamēģini vēlreiz.';
+  if(attempt===pdfAttempt&&contractSlot(pid,epoch,token))pdfStatus.textContent=pdfUrl?'PDF neizdevās parādīt lapā. Vari saglabāt failu un atvērt atsevišķi.':'PDF neizdevās ielādēt. Aizver un pamēģini vēlreiz.';
  }
 }
 async function downloadContract(d,pid,epoch,token){
