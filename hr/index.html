@@ -15,6 +15,13 @@
 @media(max-width:550px){main{padding:.7rem} .card{padding:.7rem}.tiles{gap:.15rem}#calendar .tile{min-height:3.1rem}.tile .person-label{display:none}.tile .person-icon{display:block}.tile small.holiday-marker{font-size:.59rem}.monthbar label{min-width:7rem}.monthbar button{padding:.35rem .42rem}.week{font-size:.72rem}}
 
 .team-toolbar{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-top:.7rem}.team-toolbar>*{max-width:100%}.team-hidden{display:none}.text-button{background:none;border:0;text-align:left;color:#294936;text-decoration:underline;padding:.2rem .08rem}.profile summary{font-weight:750}.team-row{padding:.5rem 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}.team-row .actions{margin:0}.tag{display:inline-block;border-radius:100px;padding:.05rem .5rem;background:#eef2ec}.tag.overdue{background:#ffeadf;color:#831c15}.tag.completed{background:#deefe0;color:#25442b}.person-dialog{border:1px solid #d5dbd1;border-radius:1rem;padding:1rem;width:min(51rem,calc(100vw - 1rem));max-height:90vh;overflow:auto;color:var(--ink)}.person-dialog::backdrop{background:#18251dbb}.person-dialog input{width:100%}.person-dialog:focus-visible{outline:2px solid #294936}.person-dialog p:empty{display:none}#deadlineList{margin-top:.7rem}#teamTaskForm{margin-block:1rem}.team-ref{overflow-wrap:anywhere}.compact h3{margin:.5rem 0}
+.pdf-preview{box-sizing:border-box;width:min(64rem,96vw);max-width:96vw;height:calc(100vh - 1rem);height:calc(100dvh - 1rem);max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);padding:.8rem;border:1px solid #687469;border-radius:12px;background:#fff;color:#17221a}
+.pdf-preview[open]{display:flex;flex-direction:column;gap:.55rem}
+.pdf-preview::backdrop{background:rgba(16,25,18,.72)}
+.pdf-preview .section-head{flex:0 0 auto;align-items:flex-start}
+.pdf-preview h2{margin:0;line-height:1.2;overflow-wrap:anywhere}
+.pdf-preview .pdf-frame{flex:1 1 0;min-height:0;width:100%;border:1px solid #c5cec7;border-radius:6px;background:#f2f4f2}
+.pdf-preview-footer{margin:0;font-size:.88rem}
 </style></head>
 <body><main>
 <div class="label">Garāžas Studija · HR</div><h1>Atvaļinājumi</h1>
@@ -97,6 +104,11 @@
 <div id="cardTasks" class="compact"></div>
 </dialog>
 </div></main>
+<dialog id="pdfPreview" class="pdf-preview" aria-labelledby="pdfPreviewTitle">
+<div class="section-head"><h2 id="pdfPreviewTitle">PDF priekšskatījums</h2><button id="closePdfPreview" type="button" autofocus>Aizvērt</button></div>
+<p class="pdf-preview-footer">Ja fails šeit nerādās, <a id="openPdfTab" target="_blank" rel="noopener noreferrer">atver PDF jaunā cilnē</a>. HR kartīte paliks atvērta.</p>
+<div id="pdfPreviewFrame" class="pdf-frame"></div>
+</dialog>
 <script id="logic">
 const DAY=86400000;
 function date(s){const t=Date.parse(s+'T00:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(t)&&iso(t)===s?t:NaN}
@@ -465,7 +477,7 @@ const contractMax=6_000_000, contractTable='/rest/v1/hr_contract_documents',cont
 let contractEpoch=0, contractBusy=false;
 function docStatus(msg,bad=false){contractStatus.textContent=msg;contractStatus.className=bad?'error':'muted'}
 function resetContractPanel(){
- contractEpoch++;contractPanel.hidden=true;contractForm.reset();q('contractEditor').open=false;contractList.replaceChildren();docStatus('');
+ closePdf();contractEpoch++;contractPanel.hidden=true;contractForm.reset();q('contractEditor').open=false;contractList.replaceChildren();docStatus('');
 }
 function contractSlot(pid,epoch,token){return session===token&&activePerson===pid&&contractEpoch===epoch&&dialog.open}
 function contractPath(name,mode=''){return '/storage/v1/object/'+mode+contractBucket+'/'+encodeURIComponent(name)}
@@ -488,10 +500,48 @@ async function loadContracts(pid,epoch,token){
   for(const d of rows){
    const line=el('div',null,'team-row'),body=el('div');
    body.append(el('strong',d.title),el('br'),el('small',contractKinds[d.kind]+' · '+fmt.format(date(d.document_date))+' · '+d.original_name));
-   line.append(body,btn('Lejupielādēt',()=>void downloadContract(d,pid,epoch,token)));contractList.append(line);
+   const actions=el('div',null,'actions');
+   if(d.object_name.endsWith('.pdf'))actions.append(btn('Apskatīt PDF',()=>void previewContract(d,pid,epoch,token)));
+   actions.append(btn('Lejupielādēt',()=>void downloadContract(d,pid,epoch,token)));
+   line.append(body,actions);contractList.append(line);
   }
   return true;
  }catch{if(contractSlot(pid,epoch,token))docStatus('Dokumentu sarakstu neizdevās ielādēt. Atver kartīti vēlreiz.',true);return false}
+}
+const pdfDialog=q('pdfPreview'),pdfFrame=q('pdfPreviewFrame'),pdfExternal=q('openPdfTab');
+let pdfUrl=null,pdfAttempt=0;
+function closePdf(){
+ pdfAttempt++;
+ if(pdfDialog.open)pdfDialog.close();
+ pdfFrame.replaceChildren();pdfExternal.removeAttribute('href');
+ if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;
+ q('pdfPreviewTitle').textContent='PDF priekšskatījums';
+}
+q('closePdfPreview').onclick=closePdf;
+pdfDialog.addEventListener('cancel',e=>{e.preventDefault();closePdf()});
+async function previewContract(d,pid,epoch,token){
+ if(!contractSlot(pid,epoch,token))return;
+ closePdf();const attempt=pdfAttempt;
+ docStatus('Atver PDF…');
+ try{
+  const response=await contractStorage(contractPath(d.object_name,'authenticated/'),token);
+  if(!response.ok)throw Error();
+  const data=await response.blob();
+  if(await data.slice(0,5).text()!=='%PDF-')throw Error();
+  if(attempt!==pdfAttempt||!contractSlot(pid,epoch,token))return;
+  pdfUrl=URL.createObjectURL(data.slice(0,data.size,'application/pdf'));
+  const viewer=el('iframe');viewer.title='PDF priekšskatījums';viewer.src=pdfUrl;
+  viewer.referrerPolicy='no-referrer';
+  viewer.style.cssText='display:block;width:100%;height:100%;border:0';
+  pdfFrame.replaceChildren(viewer);
+  pdfExternal.href=pdfUrl;
+  q('pdfPreviewTitle').textContent=d.title;
+  pdfDialog.showModal();q('closePdfPreview').focus();docStatus('');
+ }catch{
+  if(attempt===pdfAttempt&&contractSlot(pid,epoch,token)){
+   closePdf();docStatus('PDF neizdevās atvērt. Vari mēģināt to lejupielādēt.',true);
+  }
+ }
 }
 async function downloadContract(d,pid,epoch,token){
  if(!contractSlot(pid,epoch,token))return;
