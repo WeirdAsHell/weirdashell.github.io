@@ -5,26 +5,42 @@
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Atvaļinājumi | Garāžas Studija</title>
 <style>
 :root{color-scheme:light;--bg:#f4f2eb;--ink:#252d27;--green:#294936;--line:#d5dbd1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:65rem;margin:auto;padding:1.5rem}h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1.05;margin:.25rem 0 1rem}h2{font-size:1.2rem;margin:.25rem 0 1rem}.label{color:var(--green);font-weight:750;letter-spacing:.08em;text-transform:uppercase}.card{background:white;border:1px solid var(--line);border-radius:1rem;padding:1rem;margin-block:1rem}.demo{background:#fff3ce;padding:.75rem;border-radius:.6rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem}label{display:grid;gap:.2rem;font-weight:650}input,select,button{font:inherit;border:1px solid #6c7f70;border-radius:.5rem;padding:.45rem;background:white;color:var(--ink);min-width:0}button{cursor:pointer;font-weight:650;padding:.45rem .8rem}button[type=submit]{background:var(--green);color:white}.actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.7rem}.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid var(--line);padding:.65rem 0}.row .actions{margin:0}small{color:#485449}output{display:block;margin-top:.5rem}.error{color:#992318}summary{cursor:pointer}.muted{color:#485449}.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.22rem;margin-top:1rem}.tile{min-height:2.55rem;background:#f5f6f1;border-radius:.3rem;text-align:center;padding:.3rem .1rem}.tile.active{background:#c9e6d3;font-weight:bold}.tile small{display:block;font-size:.7rem}.tile.blank{background:transparent}.week{text-align:center;font-size:.78rem}
-.tile.holiday{box-shadow:inset 0 0 0 2px #a76e13;background:#fff0ce}.tile.holiday.active{background:#e2edca}.tile small.holiday-marker{color:#694506;font-weight:750}.holiday-list{margin:.65rem 0 0;padding-left:1.25rem;font-size:.88rem;color:#694506}</style></head>
+.tile.holiday{box-shadow:inset 0 0 0 2px #a76e13;background:#fff0ce}.tile.holiday.active{background:#e2edca}.tile small.holiday-marker{color:#694506;font-weight:750}.holiday-list{margin:.65rem 0 0;padding-left:1.25rem;font-size:.88rem;color:#694506}
+.quick,.monthbar{display:flex;align-items:end;gap:.45rem;flex-wrap:wrap}.quick button:first-child{background:var(--green);color:white}.primary{background:var(--green);color:white}
+.monthbar label{flex:1;min-width:9rem}.monthbar button{min-width:2.75rem}.stats{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.25rem 0 0}.stats small{font-size:.86rem}
+#calendar .tile{min-width:0;min-height:3.4rem;line-height:1.2;font-size:.86rem;border:1px solid transparent;text-align:center;padding:.3rem .1rem}
+#calendar .tile:focus-visible,button:focus-visible{outline:2px solid #264a36;outline-offset:2px}#calendar .tile[aria-pressed=true]{border:2px solid #294936} .tile .person-label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15;font-size:.69rem;color:#203e2a} .tile .person-icon{display:none}
+#dayInfo{padding:.5rem .7rem;background:#eef4eb;border-radius:.5rem;margin-top:.7rem}.warning{color:#744400}#leaveError,#personError{margin-top:.55rem}#leaveError:empty,#personError:empty,#leaveStatus:empty{display:none}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}.section-head h2{margin-bottom:.25rem}.field-note{font-size:.88rem;margin:.5rem 0}.forms{scroll-margin:1rem}
+@media(max-width:550px){main{padding:.7rem} .card{padding:.7rem}.tiles{gap:.15rem}#calendar .tile{min-height:3.1rem}.tile .person-label{display:none}.tile .person-icon{display:block}.tile small.holiday-marker{font-size:.59rem}.monthbar label{min-width:7rem}.monthbar button{padding:.35rem .42rem}.week{font-size:.72rem}}
+</style></head>
 <body><main>
 <div class="label">Garāžas Studija · HR</div><h1>Atvaļinājumi</h1>
 <p class="demo"><strong>Testa režīms bez pieslēgšanās.</strong> Izmanto tikai izdomātus datus. Izmaiņas saglabājas šajā pārlūkā un netiek sūtītas uz Supabase.</p>
+<div class="quick"><button id="openLeave" type="button">Pievienot atvaļinājumu</button><button id="openPerson" type="button">Pievienot darbinieku</button></div>
 <p id="message" role="status" aria-live="polite"></p>
-<section class="card"><h2>Darbinieki un atlikums šodien</h2>
-<p id="preview-note" class="muted">Šie ir testa dati. Ja pogas nedarbojas, atver pilno failu pārlūkā vai HTML skatītājā, kas atbalsta JavaScript.</p>
-<div id="people"><div class="row"><strong>Demo darbinieks A</strong></div><div class="row"><strong>Demo darbinieks B</strong></div></div>
-<div class="actions"><button type="button" id="samples">Ielādēt testa piemēru</button><button type="button" id="resetDemo">Atiestatīt demo</button></div>
-<form id="person"><h3 id="personTitle">Pievienot darbinieku</h3><div class="grid">
-<label>Vārds vai testa apzīmējums<input name="name" required maxlength="70"></label>
-<label>Darba sākums<input name="start" type="date" required></label>
+<section class="card" aria-labelledby="teamTitle"><h2 id="teamTitle">Darbinieku atlikumi</h2>
+<p id="preview-note" class="muted">Šie ir testa dati. Ja pogas nedarbojas, atver lapu pārlūkā ar JavaScript.</p>
+<div id="people"><div class="row"><strong>Demo darbinieks A</strong></div><div class="row"><strong>Demo darbinieks B</strong></div></div></section>
+<section class="card forms" id="leaveSection" hidden><h2 id="leaveTitle">Pievienot atvaļinājumu</h2>
+<form id="leave"><div class="grid">
+<label>Darbinieks<select name="person" required></select></label><label>No<input type="date" name="from" required aria-describedby="estimate leaveError"></label><label>Līdz (ieskaitot)<input type="date" name="to" required aria-describedby="estimate leaveError"></label>
+</div><output id="estimate" aria-live="polite"></output><div id="forecast" class="field-note" aria-live="polite"></div><p id="leaveError" class="error" role="alert"></p>
+<div class="actions"><button type="submit">Saglabāt atvaļinājumu</button><button type="button" data-reset="leave">Notīrīt</button><button type="button" id="closeLeave">Aizvērt</button></div></form></section>
+<section class="card" aria-labelledby="calendarTitle">
+<div class="section-head"><h2 id="calendarTitle">Atvaļinājumu kalendārs</h2><button id="thisMonth" type="button">Šis mēnesis</button><button id="sampleMonth" type="button">Maija piemērs</button></div>
+<div class="monthbar"><button id="prevMonth" type="button" aria-label="Iepriekšējais mēnesis">‹</button><label>Mēnesis<input type="month" id="month"></label><button id="nextMonth" type="button" aria-label="Nākamais mēnesis">›</button></div>
+<label>Rādīt darbinieku<select id="employeeFilter"><option value="">Visi darbinieki</option></select></label>
+<p class="muted field-note">Zaļš: atvaļinājums. Dzeltena kontūra: svētku diena. Izvēlies iekrāsotu datumu, lai redzētu vārdus.</p>
+<div id="calendar" class="tiles"></div><div id="dayInfo" role="status" hidden></div>
+<ul id="holidays" class="holiday-list" aria-label="Svētku dienas šajā mēnesī"></ul>
+<h3 id="monthListTitle">Atvaļinājumi šajā mēnesī</h3><div id="leaves" aria-labelledby="monthListTitle"></div></section>
+<section class="card forms" id="personSection" hidden><form id="person"><h2 id="personTitle">Pievienot darbinieku</h2><div class="grid">
+<label>Vārds vai testa apzīmējums<input name="name" required maxlength="70"></label><label>Darba sākums<input name="start" type="date" required></label>
 <label>Sākuma atlikums kalendāra dienās<input name="opening" type="number" step=".01" min="0" max="1000" value="0" required></label>
-<label>Atlikums darba dienas sākumā uz datumu<input name="baseline" type="date"><small>Ja nav norādīts, aprēķins sākas no darba sākuma ar nulles atlikumu.</small></label>
-</div><div class="actions"><button type="submit">Saglabāt darbinieku</button><button type="button" data-reset="person">Notīrīt</button></div></form></section>
-<section class="card"><h2 id="leaveTitle">Pievienot atvaļinājumu</h2><form id="leave"><div class="grid">
-<label>Darbinieks<select name="person" required></select></label><label>No<input type="date" name="from" required></label><label>Līdz (ieskaitot)<input type="date" name="to" required></label>
-</div><output id="estimate" aria-live="polite"></output><div class="actions"><button type="submit">Saglabāt atvaļinājumu</button><button type="button" data-reset="leave">Notīrīt</button></div></form></section>
-<section class="card"><h2>Kalendārs</h2><label>Mēnesis<input type="month" id="month"></label><p class="muted">Zaļš: atvaļinājums. Dzeltena kontūra: svētku diena (to no atlikuma neatskaita).</p><div id="calendar" class="tiles"></div><ul id="holidays" class="holiday-list" aria-label="Svētku dienas šajā mēnesī"></ul><div id="leaves"></div></section>
-<section class="card"><details><summary>Izmaiņu vēsture</summary><div id="history"></div></details></section>
+<label>Sākuma atlikuma datums<input name="baseline" type="date"><small>Norādi, ja pārnes jau uzkrātu atlikumu.</small></label>
+</div><p id="personError" class="error" role="alert"></p><div class="actions"><button type="submit">Saglabāt darbinieku</button><button type="button" data-reset="person">Notīrīt</button><button type="button" id="closePerson">Aizvērt</button></div></form></section>
+<section class="card"><details><summary>Izmaiņu vēsture</summary><div id="history"></div></details><div class="actions"><button id="samples">Ielādēt testa piemēru</button><button type="button" id="resetDemo">Atiestatīt demo</button></div></section>
 </main>
 <script id="logic">
 const DAY=86400000;
@@ -86,15 +102,15 @@ function remaining(p,leaves,today){
 <script>
 'use strict';
 const q=id=>document.getElementById(id),P=q('person'),L=q('leave'),KEY='gs-hr-public-demo-v1';
-const fmt=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC'}),num=new Intl.NumberFormat('lv-LV',{maximumFractionDigits:2});
+const fmt=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC'}),monthFmt=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC',month:'long',year:'numeric'}),num=new Intl.NumberFormat('lv-LV',{maximumFractionDigits:2});
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Riga',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function samples(){
  const a={id:'demo-a',name:'Demo darbinieks A',start:'2025-09-15',baseline:'2026-01-01',opening:10,archived:false};
  const b={id:'demo-b',name:'Demo darbinieks B',start:'2026-02-01',baseline:'',opening:0,archived:false};
  return {people:[a,b],leaves:[{id:'demo-leave-a',person:a.id,from:'2026-05-01',to:'2026-05-07',void:false},{id:'demo-leave-b',person:b.id,from:'2026-05-18',to:'2026-05-24',void:false}],history:[{at:'2026-05-01T10:00:00Z',s:'Ielādēti divi izdomāti darbinieki un atvaļinājumu piemēri.'}]}
 }
-let db=samples(),pe=null,le=null,initialMonth='2026-05',memoryOnly=false;
-try{const saved=localStorage.getItem(KEY);if(saved){const previous=JSON.parse(saved);if(Array.isArray(previous?.people)&&previous.people.length&&Array.isArray(previous.leaves)&&Array.isArray(previous.history)){db=previous;initialMonth=db.leaves[0]?.from.slice(0,7)??today.slice(0,7)}}}catch{memoryOnly=true}
+let db=samples(),pe=null,le=null,initialMonth=today.slice(0,7),memoryOnly=false,daySelected='';
+try{const saved=localStorage.getItem(KEY);if(saved){const previous=JSON.parse(saved);if(Array.isArray(previous?.people)&&Array.isArray(previous.leaves)&&Array.isArray(previous.history))db=previous}const remembered=localStorage.getItem(KEY+'-month');if(/^\d{4}-\d{2}$/.test(remembered??''))initialMonth=remembered;}catch{memoryOnly=true}
 function notify(s,bad=false){q('message').textContent=[s,memoryOnly?'Šajā skatītājā izmaiņas saglabājas tikai līdz lapas aizvēršanai.':''].filter(Boolean).join(' ');q('message').className=bad?'error':''}
 function write(next){if(!memoryOnly)try{localStorage.setItem(KEY,JSON.stringify(next))}catch{memoryOnly=true}db=next;return true}
 const id=()=>crypto.randomUUID?.()??Math.random().toString(36).slice(2);
@@ -105,11 +121,39 @@ function btn(s,f){const b=el('button',s);b.type='button';b.onclick=f;return b}
 function row(parent,title,sub,buttons=[]){const h=el('div',null,'row'),a=el('div');a.append(el('strong',title),el('br'),el('small',sub));h.append(a);const g=el('div',null,'actions');g.append(...buttons);h.append(g);parent.append(h)}
 function val(form,k){return form.elements.namedItem(k).value}
 function set(form,obj){for(const [k,v] of Object.entries(obj)){const c=form.elements.namedItem(k);if(c)c.value=v}}
-function reset(form){form.reset();if(form===P){pe=null;q('personTitle').textContent='Pievienot darbinieku'}else{le=null;q('leaveTitle').textContent='Pievienot atvaļinājumu';estimate()}}
-function edit(form,o){reset(form);if(form===P){pe=o.id;q('personTitle').textContent='Labot darbinieku'}else{le=o.id;q('leaveTitle').textContent='Labot atvaļinājumu'}set(form,o);if(form===L)estimate();form.scrollIntoView({block:'center'});form.querySelector('input,select').focus()}
+const section=form=>q(form===P?'personSection':'leaveSection');
+const errorBox=form=>q(form===P?'personError':'leaveError');
+function reset(form){form.reset();errorBox(form).textContent='';if(form===P){pe=null;q('personTitle').textContent='Pievienot darbinieku'}else{le=null;q('leaveTitle').textContent='Pievienot atvaļinājumu';estimate()}}
+function show(form){section(form).hidden=false;form.scrollIntoView({block:'nearest'});form.querySelector('input,select').focus({preventScroll:true})}
+function hide(form,focus=true){reset(form);section(form).hidden=true;if(focus)q(form===P?'openPerson':'openLeave').focus()}
+function edit(form,o){reset(form);if(form===P){pe=o.id;q('personTitle').textContent='Labot darbinieku'}else{le=o.id;q('leaveTitle').textContent='Labot atvaļinājumu'}set(form,o);if(form===L)estimate();show(form)}
+function futureDays(p,rows,asOf){
+ const base=date(p.baseline||p.start);
+ return rows.filter(x=>x.person===p.id&&!x.void).reduce((sum,x)=>{const a=Math.max(base,asOf+DAY,date(x.from)),b=date(x.to);return sum+(a<=b?count(a,b).leave:0)},0)
+}
 function estimate(){
- const o=q('estimate');o.textContent='';if(!val(L,'from')||!val(L,'to'))return;
- try{const c=count(date(val(L,'from')),date(val(L,'to')));o.textContent=c.leave+' atvaļinājuma kalendāra dienas · '+c.work+' apmaksājamās darba dienas'}catch(e){o.textContent=e.message}
+ const o=q('estimate'),f=q('forecast');o.textContent='';f.textContent='';f.className='field-note';
+ const from=val(L,'from'),to=val(L,'to'),p=db.people.find(x=>x.id===val(L,'person'));
+ if(!from||!to)return;
+ try{
+  const c=count(date(from),date(to));o.textContent=c.leave+' atvaļinājuma kalendāra dienas · '+c.work+' apmaksājamās darba dienas';
+  if(!p||from<p.start||!c.leave)return;
+  const rows=db.leaves.filter(x=>x.id!==le);
+  if(rows.some(x=>x.person===p.id&&!x.void&&x.from<=to&&x.to>=from)){f.classList.add('warning');f.textContent='Datumi pārklājas ar jau saglabātu atvaļinājumu.';return}
+  const base=p.baseline||p.start;
+  if(date(to)<date(base)){f.classList.add('warning');f.textContent='Periods ir pirms atlikuma atskaites datuma; to atlikumā vairs nepārrēķina.';return}
+  const estimateRows=[...rows,{person:p.id,from,to,void:false}];
+  const b=remaining(p,estimateRows,date(to));
+  f.textContent='Prognozētais atlikums uz '+fmt.format(date(to))+': '+num.format(b)+' kalendāra d.';
+  // Compare accrual and leave charged throughout the period without double-counting an edited item.
+  let t=Math.max(date(from),date(base)), end=date(to);
+  let balance=remaining(p,rows,t-DAY)??Number(p.opening),advance=false;
+  for(;t<=end;t+=DAY){
+   balance+=accrued(date(p.start),t,t+DAY);
+   if(!holidayInfo(year(t)).holidays.has(t)){balance--;if(balance < -0.005){advance=true;break}}
+  }
+  if(advance){f.classList.add('warning');f.textContent+=' Brīdinājums: daļa atvaļinājuma būs avansā.'}
+ }catch(e){o.textContent=e.message}
 }
 function togglePerson(p){
  if(!p.archived&&db.leaves.some(x=>x.person===p.id&&!x.void&&x.to>=today)){notify('Pirms arhivēšanas anulē aktīvos vai plānotos periodus.',true);return}
@@ -119,37 +163,69 @@ function voidLeave(l){
  if(!confirm('Anulēt atvaļinājuma ierakstu? Tas paliks vēsturē.'))return;
  const n=clone();n.leaves.find(x=>x.id===l.id).void=true;log(n,'Anulēts: '+l.from+' – '+l.to+' · '+(db.people.find(p=>p.id===l.person)?.name??''));if(write(n)){if(le===l.id)reset(L);render();notify('Atvaļinājums anulēts.')}
 }
+function replacePeopleOptions(select,all){
+ const previously=select.value;
+ select.replaceChildren(new Option(all?'Visi darbinieki':'Izvēlies darbinieku',''));
+ for(const p of db.people)if(all||!p.archived)select.append(new Option(p.name+(all&&p.archived?' (arhivēts)':''),p.id));
+ select.value=previously;if(select.selectedIndex<0)select.selectedIndex=0;
+}
 function render(){
- const people=q('people'),leaves=q('leaves'),his=q('history'),select=L.elements.namedItem('person'),selected=select.value;
- people.replaceChildren();leaves.replaceChildren();his.replaceChildren();select.replaceChildren(new Option('Izvēlies darbinieku',''));
+ const people=q('people'),his=q('history');
+ people.replaceChildren();his.replaceChildren();replacePeopleOptions(L.elements.namedItem('person'),false);replacePeopleOptions(q('employeeFilter'),true);
  for(const p of db.people){
-  if(!p.archived)select.append(new Option(p.name,p.id));
-  const b=remaining(p,db.leaves,date(today));row(people,p.name,p.archived?'Arhivēts':b===null?'Sākuma datums vēl nav pienācis':num.format(b)+' kalendāra dienas', [btn('Labot',()=>edit(P,p)),btn(p.archived?'Atjaunot':'Arhivēt',()=>togglePerson(p))]);
+  const b=remaining(p,db.leaves,date(today)),plan=futureDays(p,db.leaves,date(today));
+  const balance=b===null?'Atskaites datums vēl nav pienācis':num.format(b)+' kalendāra d.';
+  row(people,p.name,p.archived?'Arhivēts':('Atlikums šodien: '+balance+' · Ieplānots: '+num.format(plan)+' kalendāra d.'),[btn('Labot',()=>edit(P,p)),btn(p.archived?'Atjaunot':'Arhivēt',()=>togglePerson(p))]);
  }
- select.value=selected;if(select.selectedIndex<0)select.selectedIndex=0;
  if(!db.people.length)people.append(el('p','Nav darbinieku. Vari pievienot testa darbinieku.'));
- for(const l of [...db.leaves].sort((a,b)=>b.from.localeCompare(a.from))){
-  const p=db.people.find(x=>x.id===l.person),c=count(date(l.from),date(l.to));
-  row(leaves,(p?.name??'')+' · '+fmt.format(date(l.from))+' – '+fmt.format(date(l.to)),l.void?'Anulēts':c.leave+' kalendāra d. · '+c.work+' darba d.'+(l.from>today?' · Plānots':''), l.void||p?.archived?[]:[btn('Labot',()=>edit(L,l)),btn('Anulēt',()=>voidLeave(l))]);
- }
  for(const x of db.history)row(his,x.s,new Date(x.at).toLocaleString('lv-LV',{timeZone:'Europe/Riga'}));
  if(!db.history.length)his.append(el('p','Izmaiņu vēl nav.'));
  calendar();estimate();
 }
+function renderDay(t,h,people){
+ const out=q('dayInfo');out.hidden=false;out.replaceChildren(el('strong',fmt.format(t)));
+ if(h)out.append(el('div',h));
+ if(people.length)out.append(el('div','Prombūtnē: '+people.join(', ')));
+}
 function calendar(){
- const box=q('calendar'),legend=q('holidays');box.replaceChildren();legend.replaceChildren();const m=q('month').value;if(!m)return;
- const [y,mo]=m.split('-').map(Number),first=utc(y,mo,1);
+ const box=q('calendar'),legend=q('holidays'),list=q('leaves');box.replaceChildren();legend.replaceChildren();list.replaceChildren();q('dayInfo').hidden=true;
+ const m=q('month').value,filter=q('employeeFilter').value;if(!/^\d{4}-\d{2}$/.test(m))return;
+ const [y,mo]=m.split('-').map(Number),first=utc(y,mo,1),next=utc(y,mo+1,1),monthStart=iso(first),monthEnd=iso(next-DAY);
+ q('monthListTitle').textContent='Atvaļinājumi: '+monthFmt.format(first);
+ const monthly=db.leaves.filter(l=>(!filter||l.person===filter)&&l.from<=monthEnd&&l.to>=monthStart);
  for(const d of ['P','O','T','C','Pk','S','Sv'])box.append(el('div',d,'week'));
  for(let i=0;i<(wd(first)+6)%7;i++)box.append(el('div',null,'tile blank'));
- for(let t=first;t<utc(y,mo+1,1);t+=DAY){
-   const s=iso(t),hits=db.leaves.filter(l=>!l.void&&l.from<=s&&l.to>=s);
-   const holiday=holidayInfo(y).labels.get(t),names=hits.map(l=>db.people.find(p=>p.id===l.person)?.name).filter(Boolean).join(', ');
-   const tile=el('div',String(new Date(t).getUTCDate()),'tile'+(hits.length?' active':'')+(holiday?' holiday':''));
-   if(hits.length)tile.append(el('small',hits.length+' atv.'));
+ for(let t=first;t<next;t+=DAY){
+   const s=iso(t),hits=monthly.filter(l=>!l.void&&l.from<=s&&l.to>=s);
+   const holiday=holidayInfo(y).labels.get(t),names=hits.map(l=>db.people.find(p=>p.id===l.person)?.name).filter(Boolean);
+   const desc=[holiday,...names].filter(Boolean).join(' · ');
+   const display=String(new Date(t).getUTCDate());
+   const tile=desc?btn(display,()=>{
+    daySelected=daySelected===s?'':s;
+    for(const n of box.querySelectorAll('button[aria-pressed]'))n.setAttribute('aria-pressed','false');
+    tile.setAttribute('aria-pressed',String(daySelected===s));
+    if(daySelected)renderDay(t,holiday,names);else q('dayInfo').hidden=true;
+   }):el('div',display);
+   tile.className='tile'+(hits.length?' active':'')+(holiday?' holiday':'');
+   for(const name of names.slice(0,2))tile.append(el('small',name,'person-label'));
+   if(names.length>2)tile.append(el('small','+'+(names.length-2),'person-label'));
+   if(names.length)tile.append(el('small',names.length+' atv.','person-icon'));
    if(holiday){tile.append(el('small','Svētki','holiday-marker'));legend.append(el('li',fmt.format(t)+' · '+holiday))}
-   if(holiday||names){const description=[holiday,names].filter(Boolean).join(' · ');tile.setAttribute('aria-label',fmt.format(t)+': '+description);tile.title=description}
+   if(desc){tile.setAttribute('aria-label',fmt.format(t)+': '+desc);tile.title=desc;tile.setAttribute('aria-pressed',String(daySelected===s));if(daySelected===s)renderDay(t,holiday,names)}
    box.append(tile)
  }
+ for(const l of [...monthly].sort((a,b)=>a.from.localeCompare(b.from))){
+  const p=db.people.find(x=>x.id===l.person),c=count(date(l.from),date(l.to));
+  row(list,(p?.name??'')+' · '+fmt.format(date(l.from))+' – '+fmt.format(date(l.to)),l.void?'Anulēts':c.leave+' kalendāra d. · '+c.work+' darba d.'+(l.from>today?' · Plānots':''), l.void||p?.archived?[]:[btn('Labot',()=>edit(L,l)),btn('Anulēt',()=>voidLeave(l))]);
+ }
+ if(!monthly.length)list.append(el('p','Šajā mēnesī nav atvaļinājumu atlasītajiem darbiniekiem.','muted'));
+}
+function monthChange(){
+ daySelected='';calendar();try{localStorage.setItem(KEY+'-month',q('month').value)}catch{}
+}
+function stepMonth(n){
+ const [y,m]=(q('month').value||today.slice(0,7)).split('-').map(Number);
+ q('month').value=iso(utc(y,m+n,1)).slice(0,7);monthChange();
 }
 P.onsubmit=e=>{
  e.preventDefault();try{
@@ -157,10 +233,10 @@ P.onsubmit=e=>{
   if(!name||!Number.isFinite(date(start))||baseline&&(!Number.isFinite(date(baseline))||baseline<start)||!baseline&&opening!==0)throw new Error('Pārbaudi atskaites datumu. Ja ir sākuma atlikums, norādi arī tā datumu.');
   if(db.leaves.some(l=>l.person===pe&&!l.void&&l.from<start))throw new Error('Darba sākums nevar būt pēc reģistrēta atvaļinājuma.');
   const n=clone(),old=n.people.find(p=>p.id===pe),before=old?old.name+', '+old.start+', atlikums '+old.opening+' uz '+(old.baseline||old.start):'', p={id:pe??id(),name,start,baseline,opening,archived:old?.archived??false};if(old)Object.assign(old,p);else n.people.push(p);
-  log(n,(old?'Labots darbinieks: '+before+' → ':'Pievienots darbinieks: ')+name+', '+start+', atlikums '+opening+' uz '+(baseline||start));if(write(n)){reset(P);render();notify('Darbinieks saglabāts.')}
- }catch(e){notify(e.message,true)}
+  log(n,(old?'Labots darbinieks: '+before+' → ':'Pievienots darbinieks: ')+name+', '+start+', atlikums '+opening+' uz '+(baseline||start));if(write(n)){hide(P);render();notify('Darbinieks saglabāts.')}
+ }catch(e){errorBox(P).textContent=e.message}
 };
-L.oninput=estimate;L.onsubmit=e=>{
+L.oninput=()=>{errorBox(L).textContent='';estimate()};L.onsubmit=e=>{
  e.preventDefault();try{
   const person=val(L,'person'),from=val(L,'from'),to=val(L,'to'),p=db.people.find(x=>x.id===person&&!x.archived),c=count(date(from),date(to));
   if(!p||from<p.start)throw new Error('Atvaļinājumam jābūt pēc darba attiecību sākuma vai tajā pašā dienā.');
@@ -168,13 +244,19 @@ L.oninput=estimate;L.onsubmit=e=>{
   if(!c.leave)throw new Error('Intervālā ir tikai svētku dienas.');
   const n=clone(),old=n.leaves.find(x=>x.id===le),prev=old?' (iepriekš: '+(db.people.find(x=>x.id===old.person)?.name??'')+' · '+old.from+' – '+old.to+')':'',l={id:le??id(),person,from,to,void:false};
   if(old)Object.assign(old,l);else n.leaves.push(l);log(n,(old?'Labots: ':'Pievienots: ')+p.name+' · '+from+' – '+to+prev);
-  if(write(n)){reset(L);q('month').value=from.slice(0,7);render();notify('Atvaļinājums saglabāts.')}
- }catch(e){notify(e.message,true)}
+  if(write(n)){hide(L);q('month').value=from.slice(0,7);q('employeeFilter').value='';monthChange();render();notify('Atvaļinājums saglabāts.')}
+ }catch(e){errorBox(L).textContent=e.message}
 };
 document.querySelectorAll('[data-reset]').forEach(x=>x.onclick=()=>reset(q(x.dataset.reset)));
-q('month').value=initialMonth;q('month').onchange=calendar;
+q('month').value=initialMonth;q('month').onchange=monthChange;
+q('employeeFilter').onchange=()=>{daySelected='';calendar()};
+q('prevMonth').onclick=()=>stepMonth(-1);q('nextMonth').onclick=()=>stepMonth(1);
+q('thisMonth').onclick=()=>{q('month').value=today.slice(0,7);monthChange()};
+q('sampleMonth').onclick=()=>{q('month').value='2026-05';q('employeeFilter').value='';monthChange()};
+q('openPerson').onclick=()=>{reset(P);show(P)};q('closePerson').onclick=()=>hide(P);
+q('openLeave').onclick=()=>{reset(L);const f=q('employeeFilter').value;if(f&&db.people.some(p=>p.id===f&&!p.archived))set(L,{person:f});estimate();show(L)};q('closeLeave').onclick=()=>hide(L);
 q('samples').onclick=()=>{
- q('month').value='2026-05';
+ q('month').value='2026-05';q('employeeFilter').value='';monthChange();
  const n=clone(),s=samples(),missing=s.people.filter(p=>!n.people.some(x=>x.id===p.id));
  if(!missing.length){render();notify('Parādīts testa mēnesis.');return}
  n.people.push(...missing);n.leaves.push(...s.leaves.filter(l=>missing.some(p=>p.id===l.person)&&!n.leaves.some(x=>x.id===l.id)));log(n,'Ielādēti testa dati.');
@@ -182,7 +264,7 @@ q('samples').onclick=()=>{
 };
 q('resetDemo').onclick=()=>{
  if(!confirm('Atjaunot sākotnējos testa datus? Šajā pārlūkā veiktās testa izmaiņas tiks notīrītas.'))return;
- write(samples());reset(P);reset(L);q('month').value='2026-05';render();notify('Atjaunoti divi sākotnējie testa darbinieki.');
+ write(samples());hide(P,false);hide(L,false);q('employeeFilter').value='';q('month').value='2026-05';monthChange();render();notify('Atjaunoti divi sākotnējie testa darbinieki.');
 };
 render();q('preview-note').hidden=true;if(memoryOnly)notify('');
 </script></body></html>
