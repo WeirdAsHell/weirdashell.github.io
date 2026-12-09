@@ -71,6 +71,19 @@
 <label>Darba slodze, %<input type="number" name="workload" min="0.01" max="100" step="0.01" placeholder="100"></label>
 <label>Saite uz aizsargātu dokumentu mapi<input type="url" name="doc" maxlength="500" placeholder="https://…"><small>Tikai mape ar piekļuves tiesībām, nevis publiski kopīgota saite.</small></label>
 </div><div class="actions"><button type="submit">Saglabāt kartīti</button></div></form></details>
+<section id="contractPanel" class="profile" aria-labelledby="contractHeading" hidden>
+<h3 id="contractHeading">Līgumi un dokumenti</h3>
+<p class="muted field-note"><strong>Testa režīms:</strong> izmanto tikai izdomātus dokumentus. PDF, EDOC, ASICE vai ASICS līdz 6 MB.</p>
+<div id="contractList" class="compact"></div>
+<details id="contractEditor"><summary>Pievienot dokumentu</summary>
+<form id="contractForm"><div class="grid">
+<label>Dokumenta nosaukums<input name="title" maxlength="120" required></label>
+<label>Dokumenta veids<select name="kind" required><option value="contract">Darba līgums</option><option value="amendment">Līguma grozījumi</option><option value="annex">Līguma pielikums</option><option value="other">Cits dokuments</option></select></label>
+<label>Dokumenta datums<input name="date" type="date" required></label>
+<label>Fails<input name="file" type="file" accept=".pdf,.edoc,.asice,.asics" required></label>
+</div><div class="actions"><button type="submit">Saglabāt dokumentu</button></div></form></details>
+<p id="contractStatus" role="status" aria-live="polite"></p>
+</section>
 <p id="cardStatus" role="status" aria-live="polite"></p>
 <div id="cardActions" class="team-toolbar"><button id="addCardTask" type="button">Pievienot uzdevumu</button><button id="initOn" type="button">Pievienot darba sākšanas sarakstu</button><button id="initOff" type="button">Pievienot aiziešanas sarakstu</button></div>
 <form id="teamTaskForm" hidden>
@@ -186,8 +199,8 @@ async function loadDb(token=session){
  if(!token||token!==session)return false;
  const people=p.map(x=>({id:x.id,name:x.display_name,start:x.employment_start,baseline:x.opening_balance_date??'',opening:x.opening_balance_days,archived:x.archived,job:x.job_title??'',workload:x.workload_percent??'',doc:x.document_url??''}));
  const leaves=l.map(x=>({id:x.id,person:x.employee_id,from:x.start_date,to:x.end_date,void:!!x.cancelled_at}));
- const noun={hr_employees:'Darbinieks',hr_leave:'Atvaļinājums',hr_staff_tasks:'HR uzdevums'},verb={INSERT:'Pievienots',UPDATE:'Labots',DELETE:'Dzēsts'};
- const info=x=>x ? x.display_name??x.label??((people.find(y=>y.id===x.employee_id)?.name??'Darbinieks')+' · '+x.start_date+' līdz '+x.end_date+(x.cancelled_at?' (anulēts)':'')) : '';
+ const noun={hr_employees:'Darbinieks',hr_leave:'Atvaļinājums',hr_staff_tasks:'HR uzdevums',hr_contract_documents:'Dokuments'},verb={INSERT:'Pievienots',UPDATE:'Labots',DELETE:'Dzēsts'};
+ const info=x=>x ? x.display_name??x.label??x.title??((people.find(y=>y.id===x.employee_id)?.name??'Darbinieks')+' · '+x.start_date+' līdz '+x.end_date+(x.cancelled_at?' (anulēts)':'')) : '';
  const history=h.map(x=>({at:x.changed_at,s:noun[x.entity]+': '+(x.after_data?.cancelled_at&&!x.before_data?.cancelled_at?'Anulēts':verb[x.action])+' · '+[info(x.before_data),info(x.after_data)].filter(Boolean).join(' → ')}));
  db={people,leaves,history,tasks};return true;
 }
@@ -392,15 +405,16 @@ function refreshCard(){
  }
 }
 function closeCard(){
+ resetContractPanel();
  if(dialog.open)dialog.close(); activePerson='';taskId=null;taskForm.reset();taskForm.hidden=true;details.reset();q('detailEditor').open=false;
  q('cardTasks').replaceChildren();q('personalDoc').replaceChildren();q('cardInfo').textContent='';q('cardHeading').textContent='Darbinieka kartīte';q('taskError').textContent='';statusCard('');
 }
-dialog.addEventListener('close',()=>{activePerson='';taskId=null;taskForm.hidden=true});
+dialog.addEventListener('close',()=>{activePerson='';taskId=null;taskForm.hidden=true;resetContractPanel()});
 function openCard(pid){
  const p=db.people.find(x=>x.id===pid);if(!p)return;
  activePerson=pid;taskId=null;taskForm.reset();taskForm.hidden=true;statusCard('');
  q('detailEditor').open=false;set(details,{job:p.job,workload:p.workload,doc:p.doc});
- if(!dialog.open)dialog.showModal();refreshCard();q('closeCard').focus();
+ if(!dialog.open)dialog.showModal();refreshCard();showContractPanel(p);q('closeCard').focus();
 }
 function openTask(t=null){
  if(!db.people.length){notify('Vispirms pievieno testa darbinieku.',true);return}
@@ -443,6 +457,96 @@ q('openDeadlineTask').onclick=()=>{activePerson='';openTask()};
 q('closeCard').onclick=closeCard;q('closeTask').onclick=()=>{taskId=null;taskForm.hidden=true;if(!activePerson)closeCard()};
 q('deadlineMode').onchange=renderDeadlines;q('addCardTask').onclick=()=>openTask();
 q('initOn').onclick=()=>void createChecklist('onboard');q('initOff').onclick=()=>void createChecklist('offboard');
+
+const contractPanel=q('contractPanel'),contractForm=q('contractForm'),contractList=q('contractList'),contractStatus=q('contractStatus');
+const contractKinds={contract:'Darba līgums',amendment:'Līguma grozījumi',annex:'Līguma pielikums',other:'Cits dokuments'};
+const contractMime={pdf:'application/pdf',edoc:'application/vnd.lv.edoc',asice:'application/vnd.etsi.asic-e+zip',asics:'application/vnd.etsi.asic-s+zip'};
+const contractMax=6_000_000, contractTable='/rest/v1/hr_contract_documents',contractBucket='hr-contracts';
+let contractEpoch=0, contractBusy=false;
+function docStatus(msg,bad=false){contractStatus.textContent=msg;contractStatus.className=bad?'error':'muted'}
+function resetContractPanel(){
+ contractEpoch++;contractPanel.hidden=true;contractForm.reset();q('contractEditor').open=false;contractList.replaceChildren();docStatus('');
+}
+function contractSlot(pid,epoch,token){return session===token&&activePerson===pid&&contractEpoch===epoch&&dialog.open}
+function contractPath(name,mode=''){return '/storage/v1/object/'+mode+contractBucket+'/'+encodeURIComponent(name)}
+async function contractStorage(path,token,{method='GET',body,headers={}}={}){
+ return fetch(authUrl+path,{method,headers:{apikey:publicKey,Authorization:'Bearer '+token,...headers},body,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(60000)});
+}
+function showContractPanel(p){
+ resetContractPanel();
+ if(!p||!session)return;
+ contractPanel.hidden=false;contractForm.elements.namedItem('date').value=today;
+ void loadContracts(p.id,contractEpoch,session);
+}
+async function loadContracts(pid,epoch,token){
+ docStatus('Ielādē dokumentus…');
+ try{
+  const rows=await request(contractTable+'?select=id,kind,title,document_date,original_name,object_name&employee_id=eq.'+encodeURIComponent(pid)+'&order=document_date.desc,created_at.desc',{token});
+  if(!contractSlot(pid,epoch,token))return false;
+  contractList.replaceChildren();docStatus('');
+  if(!rows.length)contractList.append(el('p','Dokumentu vēl nav.','muted'));
+  for(const d of rows){
+   const line=el('div',null,'team-row'),body=el('div');
+   body.append(el('strong',d.title),el('br'),el('small',contractKinds[d.kind]+' · '+fmt.format(date(d.document_date))+' · '+d.original_name));
+   line.append(body,btn('Lejupielādēt',()=>void downloadContract(d,pid,epoch,token)));contractList.append(line);
+  }
+  return true;
+ }catch{if(contractSlot(pid,epoch,token))docStatus('Dokumentu sarakstu neizdevās ielādēt. Atver kartīti vēlreiz.',true);return false}
+}
+async function downloadContract(d,pid,epoch,token){
+ if(!contractSlot(pid,epoch,token))return;
+ try{
+  const response=await contractStorage(contractPath(d.object_name,'authenticated/'),token);
+  if(!response.ok)throw Error();
+  const data=await response.blob();if(!contractSlot(pid,epoch,token))return;
+  const url=URL.createObjectURL(data),a=el('a');a.href=url;a.download=d.original_name;
+  contractList.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30_000);
+ }catch{if(contractSlot(pid,epoch,token))docStatus('Failu neizdevās lejupielādēt. Pārbaudi, vai vēl esi pieslēdzies.',true)}
+}
+async function inspectContract(file){
+ if(!file||file.size<5||file.size>contractMax)throw Error('Izvēlies failu līdz 6 MB.');
+ const ext=file.name.split('.').pop().toLowerCase();
+ if(!Object.hasOwn(contractMime,ext))throw Error('Izvēlies PDF, EDOC, ASICE vai ASICS failu.');
+ const b=new Uint8Array(await file.slice(0,5).arrayBuffer());
+ const format=ext==='pdf'?[37,80,68,70,45]:[80,75,3,4];
+ if(!format.every((v,i)=>b[i]===v))throw Error('Faila saturs neatbilst izvēlētajam formātam.');
+ return ext;
+}
+contractForm.onsubmit=async e=>{
+ e.preventDefault();const token=session,pid=activePerson,epoch=contractEpoch;
+ if(busy||contractBusy||!token||!pid||contractPanel.hidden)return;
+ const name=val(contractForm,'title').trim(),kind=val(contractForm,'kind'),dateValue=val(contractForm,'date'),file=contractForm.elements.namedItem('file').files[0];
+ if(!name||!dateValue||!Object.hasOwn(contractKinds,kind))return docStatus('Norādi dokumenta nosaukumu, veidu un datumu.',true);
+ contractBusy=true;const button=contractForm.querySelector('button');button.disabled=true;
+ docStatus('Saglabā dokumentu…');let objectName=null,attempted=false,saved=false;
+ try{
+  const ext=await inspectContract(file);
+  if(!contractSlot(pid,epoch,token))return;
+  const docId=id();objectName=docId+'.'+ext;
+  const rawName=file.name.replace(/[\x00-\x1f\x7f/\\]/g,'_').replace(/^[. ]+/, '').trim();
+  const base=rawName.slice(0,-(ext.length+1)).slice(0,165)||'dokuments';
+  const original=base+'.'+ext;
+  const upload=new FormData();upload.append('cacheControl','0');upload.append('file',file.slice(0,file.size,contractMime[ext]),objectName);
+  attempted=true;
+  const res=await contractStorage(contractPath(objectName),token,{method:'POST',body:upload,headers:{'x-upsert':'false'}});
+  if(!res.ok)throw Error('Neizdevās augšupielādēt failu. Pārbaudi savienojumu un faila formātu.');
+  if(session!==token)throw Error('Sesija beigusies.');
+  const rows=await request(contractTable,{method:'POST',token,body:{id:docId,employee_id:pid,kind,title:name,document_date:dateValue,original_name:original,extension:ext},prefer:'return=representation'});
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('Neizdevās apstiprināt dokumenta ierakstu.');
+  saved=true;
+  if(contractSlot(pid,epoch,token)){
+   contractForm.reset();contractForm.elements.namedItem('date').value=today;
+   if(await loadContracts(pid,epoch,token))docStatus('Dokuments saglabāts.');
+  }
+ }catch(err){
+  if(attempted&&!saved&&session===token){
+   // Supabase only allows removal of unlinked staged files; a saved contract survives a lost response.
+   try{await contractStorage('/storage/v1/object/'+contractBucket,token,{method:'DELETE',body:JSON.stringify({prefixes:[objectName]}),headers:{'Content-Type':'application/json'}})}catch{}
+   if(contractSlot(pid,epoch,token))await loadContracts(pid,epoch,token);
+  }
+  if(contractSlot(pid,epoch,token))docStatus(err.message,true);
+ }finally{contractBusy=false;button.disabled=false}
+};
 
 const loginForm=q('login'),loginButton=loginForm.querySelector('button'),setupForm=q('setupForm'),setupButton=setupForm.querySelector('button');
 const adminId='9b4a2673-d898-4719-bc8d-eb5c97351f7e', returnUrl='https://garazasstudija.lv/hr/';
