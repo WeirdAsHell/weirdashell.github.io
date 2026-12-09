@@ -2,24 +2,18 @@
 <html lang="lv">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://vxrzoywvqwoboqdtmysf.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Atvaļinājumi | Garāžas Studija</title>
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Atvaļinājumi | Garāžas Studija</title>
 <style>
 :root{color-scheme:light;--bg:#f4f2eb;--ink:#252d27;--green:#294936;--line:#d5dbd1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:65rem;margin:auto;padding:1.5rem}h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1.05;margin:.25rem 0 1rem}h2{font-size:1.2rem;margin:.25rem 0 1rem}.label{color:var(--green);font-weight:750;letter-spacing:.08em;text-transform:uppercase}.card{background:white;border:1px solid var(--line);border-radius:1rem;padding:1rem;margin-block:1rem}.demo{background:#fff3ce;padding:.75rem;border-radius:.6rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem}label{display:grid;gap:.2rem;font-weight:650}input,select,button{font:inherit;border:1px solid #6c7f70;border-radius:.5rem;padding:.45rem;background:white;color:var(--ink);min-width:0}button{cursor:pointer;font-weight:650;padding:.45rem .8rem}button[type=submit]{background:var(--green);color:white}.actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.7rem}.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid var(--line);padding:.65rem 0}.row .actions{margin:0}small{color:#485449}output{display:block;margin-top:.5rem}.error{color:#992318}summary{cursor:pointer}.muted{color:#485449}.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.22rem;margin-top:1rem}.tile{min-height:2.55rem;background:#f5f6f1;border-radius:.3rem;text-align:center;padding:.3rem .1rem}.tile.active{background:#c9e6d3;font-weight:bold}.tile small{display:block;font-size:.7rem}.tile.blank{background:transparent}.week{text-align:center;font-size:.78rem}
 .tile.holiday{box-shadow:inset 0 0 0 2px #a76e13;background:#fff0ce}.tile.holiday.active{background:#e2edca}.tile small.holiday-marker{color:#694506;font-weight:750}.holiday-list{margin:.65rem 0 0;padding-left:1.25rem;font-size:.88rem;color:#694506}</style></head>
 <body><main>
 <div class="label">Garāžas Studija · HR</div><h1>Atvaļinājumi</h1>
-<p class="demo"><strong>Testa vide.</strong> Tikai izdomāti dati. Neievadi īstu darbinieku informāciju.</p>
-<noscript>Atvaļinājumu uzskaitei nepieciešams JavaScript.</noscript>
+<p class="demo"><strong>Testa režīms bez pieslēgšanās.</strong> Izmanto tikai izdomātus datus. Izmaiņas saglabājas šajā pārlūkā un netiek sūtītas uz Supabase.</p>
 <p id="message" role="status" aria-live="polite"></p>
-<section class="card" id="authCard"><h2>Administratora pieslēgšanās</h2>
-<p class="muted">Lieto Garāžas Studijas testa Google pastkasti, lai saņemtu vienreizēju pieslēgšanās saiti.</p>
-<form id="sendLink"><label>E-pasts<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
-<div class="actions"><button type="submit" disabled>Nosūtīt pieslēgšanās saiti</button></div></form>
-</section>
-<div id="workspace" hidden>
-<div class="actions"><button type="button" id="signOut">Izrakstīties</button></div>
-<section class="card"><h2>Darbinieki un atlikums šodien</h2><div id="people"></div>
+<section class="card"><h2>Darbinieki un atlikums šodien</h2>
+<p id="preview-note" class="muted">Šie ir testa dati. Ja pogas nedarbojas, atver pilno failu pārlūkā vai HTML skatītājā, kas atbalsta JavaScript.</p>
+<div id="people"><div class="row"><strong>Demo darbinieks A</strong></div><div class="row"><strong>Demo darbinieks B</strong></div></div>
+<div class="actions"><button type="button" id="samples">Ielādēt testa piemēru</button><button type="button" id="resetDemo">Atiestatīt demo</button></div>
 <form id="person"><h3 id="personTitle">Pievienot darbinieku</h3><div class="grid">
 <label>Vārds vai testa apzīmējums<input name="name" required maxlength="70"></label>
 <label>Darba sākums<input name="start" type="date" required></label>
@@ -31,7 +25,7 @@
 </div><output id="estimate" aria-live="polite"></output><div class="actions"><button type="submit">Saglabāt atvaļinājumu</button><button type="button" data-reset="leave">Notīrīt</button></div></form></section>
 <section class="card"><h2>Kalendārs</h2><label>Mēnesis<input type="month" id="month"></label><p class="muted">Zaļš: atvaļinājums. Dzeltena kontūra: svētku diena (to no atlikuma neatskaita).</p><div id="calendar" class="tiles"></div><ul id="holidays" class="holiday-list" aria-label="Svētku dienas šajā mēnesī"></ul><div id="leaves"></div></section>
 <section class="card"><details><summary>Izmaiņu vēsture</summary><div id="history"></div></details></section>
-</div></main>
+</main>
 <script id="logic">
 const DAY=86400000;
 function date(s){const t=Date.parse(s+'T00:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(t)&&iso(t)===s?t:NaN}
@@ -91,64 +85,21 @@ function remaining(p,leaves,today){
 </script>
 <script>
 'use strict';
-const q=id=>document.getElementById(id),P=q('person'),L=q('leave');
+const q=id=>document.getElementById(id),P=q('person'),L=q('leave'),KEY='gs-hr-public-demo-v1';
 const fmt=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC'}),num=new Intl.NumberFormat('lv-LV',{maximumFractionDigits:2});
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Riga',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const URL_SB='https://vxrzoywvqwoboqdtmysf.supabase.co', KEY='sb_publishable_8eYF4KCdxuSBouV_jMn-0w__mq_P4bY';
-let db={people:[],leaves:[],history:[]}, pe=null, le=null;
-let access=null, expires=0, expireTimer=null, saving=false;
-function notify(s,bad=false){q('message').textContent=s;q('message').className=bad?'error':''}
-async function request(path,{method='GET',body,token=access,prefer}={}){
- const headers={apikey:KEY,Accept:'application/json'};
- if(token)headers.Authorization='Bearer '+token;
- if(body!==undefined)headers['Content-Type']='application/json';
- if(prefer)headers.Prefer=prefer;
- let r;
- try{r=await fetch(URL_SB+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)})}
- catch{throw new Error('Neizdevās sasniegt datubāzi. Pārbaudi savienojumu un mēģini vēlreiz.')}
- if(!r.ok){
-  if(token&&r.status===401){lock();throw new Error('Sesija beigusies. Pieslēdzies vēlreiz.')}
-  throw new Error(r.status===429?'Pārāk daudz mēģinājumu. Pagaidi un mēģini vēlreiz.':r.status===409?'Dati konfliktē ar jau saglabātu ierakstu.':'Pieprasījums neizdevās. Pārbaudi ievadīto vai mēģini vēlreiz.');
- }
- if(r.status===204)return null;
- return r.json();
+function samples(){
+ const a={id:'demo-a',name:'Demo darbinieks A',start:'2025-09-15',baseline:'2026-01-01',opening:10,archived:false};
+ const b={id:'demo-b',name:'Demo darbinieks B',start:'2026-02-01',baseline:'',opening:0,archived:false};
+ return {people:[a,b],leaves:[{id:'demo-leave-a',person:a.id,from:'2026-05-01',to:'2026-05-07',void:false},{id:'demo-leave-b',person:b.id,from:'2026-05-18',to:'2026-05-24',void:false}],history:[{at:'2026-05-01T10:00:00Z',s:'Ielādēti divi izdomāti darbinieki un atvaļinājumu piemēri.'}]}
 }
-function lock(){
- access=null;expires=0;clearTimeout(expireTimer);
- q('workspace').hidden=true;q('authCard').hidden=false;
- P.reset(); L.reset(); pe=null;le=null;
- for(const x of ['people','leaves','history','calendar','holidays','estimate'])q(x).replaceChildren();
- L.elements.namedItem('person').replaceChildren(); db={people:[],leaves:[],history:[]};
-}
-const id=()=>crypto.randomUUID();
-async function loadDb(){
- const token=access;
- const [ps,ls,hs]=await Promise.all([
-  request('/rest/v1/hr_employees?select=*&order=created_at.asc',{token}),
-  request('/rest/v1/hr_leave?select=*&order=start_date.desc',{token}),
-  request('/rest/v1/hr_audit_log?select=*&order=changed_at.desc&limit=100',{token})
- ]);
- if(!token||token!==access)return false;
- db.people=ps.map(p=>({id:p.id,name:p.display_name,start:p.employment_start,baseline:p.opening_balance_date??'',opening:p.opening_balance_days,archived:p.archived}));
- db.leaves=ls.map(l=>({id:l.id,person:l.employee_id,from:l.start_date,to:l.end_date,void:!!l.cancelled_at}));
- const nouns={hr_employees:'Darbinieks',hr_leave:'Atvaļinājums'};
- const kind={INSERT:'Pievienots',UPDATE:'Labots',DELETE:'Dzēsts'};
- const info=x=>x ? x.display_name??((db.people.find(p=>p.id===x.employee_id)?.name??'Darbinieks')+' · '+x.start_date+' līdz '+x.end_date+(x.cancelled_at?' (anulēts)':'')) : '';
- db.history=hs.map(h=>({at:h.changed_at,s:nouns[h.entity]+': '+(h.after_data?.cancelled_at&&!h.before_data?.cancelled_at?'Anulēts':kind[h.action])+' · '+[info(h.before_data), info(h.after_data)].filter(Boolean).join(' → ')}));
- return true;
-}
-async function save(table,record,existing,success,after){
- if(saving||!access)return;
- if(Date.now()>=expires){lock();notify('Sesija beigusies. Pieslēdzies vēlreiz.',true);return}
- saving=true;
- const token=access;
- try{
-  const path='/rest/v1/'+table+(existing?'?id=eq.'+encodeURIComponent(record.id):'');
-  const rows=await request(path,{method:existing?'PATCH':'POST',body:record,token,prefer:'return=representation'});
-  if(!Array.isArray(rows)||rows.length!==1)throw new Error('Ieraksts netika saglabāts. Atjauno skatu un mēģini vēlreiz.');
-  try{if(await loadDb()){after?.();render();notify(success)}}catch(e){if(token===access)notify('Ieraksts saglabāts, bet sarakstu neizdevās atjaunot. Ieej vēlreiz.',true)}
- }catch(e){notify(e.message,true)}finally{saving=false}
-}
+let db=samples(),pe=null,le=null,initialMonth='2026-05',memoryOnly=false;
+try{const saved=localStorage.getItem(KEY);if(saved){const previous=JSON.parse(saved);if(Array.isArray(previous?.people)&&previous.people.length&&Array.isArray(previous.leaves)&&Array.isArray(previous.history)){db=previous;initialMonth=db.leaves[0]?.from.slice(0,7)??today.slice(0,7)}}}catch{memoryOnly=true}
+function notify(s,bad=false){q('message').textContent=[s,memoryOnly?'Šajā skatītājā izmaiņas saglabājas tikai līdz lapas aizvēršanai.':''].filter(Boolean).join(' ');q('message').className=bad?'error':''}
+function write(next){if(!memoryOnly)try{localStorage.setItem(KEY,JSON.stringify(next))}catch{memoryOnly=true}db=next;return true}
+const id=()=>crypto.randomUUID?.()??Math.random().toString(36).slice(2);
+const clone=()=>JSON.parse(JSON.stringify(db));
+function log(next,s){next.history.unshift({at:new Date().toISOString(),s})}
 function el(tag,str,cls){const n=document.createElement(tag);if(str!=null)n.textContent=str;if(cls)n.className=cls;return n}
 function btn(s,f){const b=el('button',s);b.type='button';b.onclick=f;return b}
 function row(parent,title,sub,buttons=[]){const h=el('div',null,'row'),a=el('div');a.append(el('strong',title),el('br'),el('small',sub));h.append(a);const g=el('div',null,'actions');g.append(...buttons);h.append(g);parent.append(h)}
@@ -162,11 +113,11 @@ function estimate(){
 }
 function togglePerson(p){
  if(!p.archived&&db.leaves.some(x=>x.person===p.id&&!x.void&&x.to>=today)){notify('Pirms arhivēšanas anulē aktīvos vai plānotos periodus.',true);return}
- save('hr_employees',{id:p.id,archived:!p.archived},true,'Saglabāts.',()=>{if(pe===p.id)reset(P)});
+ const n=clone();n.people.find(x=>x.id===p.id).archived=!p.archived;log(n,(p.archived?'Atjaunots: ':'Arhivēts: ')+p.name);if(write(n)){if(pe===p.id)reset(P);render();notify('Saglabāts.')}
 }
 function voidLeave(l){
  if(!confirm('Anulēt atvaļinājuma ierakstu? Tas paliks vēsturē.'))return;
- save('hr_leave',{id:l.id,cancelled_at:new Date().toISOString()},true,'Atvaļinājums anulēts.',()=>{if(le===l.id)reset(L)});
+ const n=clone();n.leaves.find(x=>x.id===l.id).void=true;log(n,'Anulēts: '+l.from+' – '+l.to+' · '+(db.people.find(p=>p.id===l.person)?.name??''));if(write(n)){if(le===l.id)reset(L);render();notify('Atvaļinājums anulēts.')}
 }
 function render(){
  const people=q('people'),leaves=q('leaves'),his=q('history'),select=L.elements.namedItem('person'),selected=select.value;
@@ -205,7 +156,8 @@ P.onsubmit=e=>{
   const name=val(P,'name').trim(),start=val(P,'start'),baseline=val(P,'baseline'),opening=Number(val(P,'opening'));
   if(!name||!Number.isFinite(date(start))||baseline&&(!Number.isFinite(date(baseline))||baseline<start)||!baseline&&opening!==0)throw new Error('Pārbaudi atskaites datumu. Ja ir sākuma atlikums, norādi arī tā datumu.');
   if(db.leaves.some(l=>l.person===pe&&!l.void&&l.from<start))throw new Error('Darba sākums nevar būt pēc reģistrēta atvaļinājuma.');
-  save('hr_employees',{id:pe??id(),display_name:name,employment_start:start,opening_balance_days:opening,opening_balance_date:baseline||null},!!pe,'Darbinieks saglabāts.',()=>reset(P));
+  const n=clone(),old=n.people.find(p=>p.id===pe),before=old?old.name+', '+old.start+', atlikums '+old.opening+' uz '+(old.baseline||old.start):'', p={id:pe??id(),name,start,baseline,opening,archived:old?.archived??false};if(old)Object.assign(old,p);else n.people.push(p);
+  log(n,(old?'Labots darbinieks: '+before+' → ':'Pievienots darbinieks: ')+name+', '+start+', atlikums '+opening+' uz '+(baseline||start));if(write(n)){reset(P);render();notify('Darbinieks saglabāts.')}
  }catch(e){notify(e.message,true)}
 };
 L.oninput=estimate;L.onsubmit=e=>{
@@ -214,44 +166,23 @@ L.oninput=estimate;L.onsubmit=e=>{
   if(!p||from<p.start)throw new Error('Atvaļinājumam jābūt pēc darba attiecību sākuma vai tajā pašā dienā.');
   if(db.leaves.some(x=>x.id!==le&&!x.void&&x.person===person&&x.from<=to&&x.to>=from))throw new Error('Intervāls pārklājas ar citu atvaļinājumu.');
   if(!c.leave)throw new Error('Intervālā ir tikai svētku dienas.');
-  save('hr_leave',{id:le??id(),employee_id:person,start_date:from,end_date:to},!!le,'Atvaļinājums saglabāts.',()=>{reset(L);q('month').value=from.slice(0,7)});
+  const n=clone(),old=n.leaves.find(x=>x.id===le),prev=old?' (iepriekš: '+(db.people.find(x=>x.id===old.person)?.name??'')+' · '+old.from+' – '+old.to+')':'',l={id:le??id(),person,from,to,void:false};
+  if(old)Object.assign(old,l);else n.leaves.push(l);log(n,(old?'Labots: ':'Pievienots: ')+p.name+' · '+from+' – '+to+prev);
+  if(write(n)){reset(L);q('month').value=from.slice(0,7);render();notify('Atvaļinājums saglabāts.')}
  }catch(e){notify(e.message,true)}
 };
 document.querySelectorAll('[data-reset]').forEach(x=>x.onclick=()=>reset(q(x.dataset.reset)));
-q('month').onchange=calendar;
-const ADMIN_UID='9b4a2673-d898-4719-bc8d-eb5c97351f7e';
-const redirect='https://garazasstudija.lv/hr/';
-q('sendLink').onsubmit=async e=>{
- e.preventDefault();
- const form=e.currentTarget,button=form.querySelector('button'),email=val(form,'email').trim();
- button.disabled=true;
- try{
-  await request('/auth/v1/otp?redirect_to='+encodeURIComponent(redirect),{method:'POST',token:null,body:{email,create_user:false}});
-  notify('Pārbaudi Garāžas Studijas e-pastu un atver vienreizējo pieslēgšanās saiti.');
- }catch(e){notify(e.message,true)}finally{button.disabled=false}
+q('month').value=initialMonth;q('month').onchange=calendar;
+q('samples').onclick=()=>{
+ q('month').value='2026-05';
+ const n=clone(),s=samples(),missing=s.people.filter(p=>!n.people.some(x=>x.id===p.id));
+ if(!missing.length){render();notify('Parādīts testa mēnesis.');return}
+ n.people.push(...missing);n.leaves.push(...s.leaves.filter(l=>missing.some(p=>p.id===l.person)&&!n.leaves.some(x=>x.id===l.id)));log(n,'Ielādēti testa dati.');
+ if(write(n)){render();notify('Testa piemērs ielādēts.')}
 };
-async function completeLogin(){
- const params=new URLSearchParams(location.hash.slice(1));
- if(!params.has('access_token')&&!params.has('error'))return;
- history.replaceState(null,'',location.pathname);
- if(params.has('error')){notify('Pieslēgšanās saite nav derīga. Pieprasi jaunu.',true);return}
- const token=params.get('access_token');
- const duration=Number(params.get('expires_in'));
- try{
-  const user=await request('/auth/v1/user',{token});
-  if(user?.id!==ADMIN_UID)throw new Error('Šim kontam nav HR administratora piekļuves.');
-  access=token;expires=Date.now()+1000*(duration>0?Math.min(duration,3600):3600);
-  clearTimeout(expireTimer);expireTimer=setTimeout(()=>{lock();notify('Sesija beigusies. Pieslēdzies vēlreiz.')}, expires-Date.now());
-  if(!await loadDb())return;
-  reset(P);reset(L);
-  q('month').value=db.leaves.some(x=>x.from.startsWith('2026-05'))?'2026-05':today.slice(0,7);
-  render();q('workspace').hidden=false;q('authCard').hidden=true;notify('');
- }catch(e){lock();notify(e.message,true)}
-}
-q('signOut').onclick=()=>{
- const token=access;lock();notify('Tu esi izrakstījies.');
- if(token)void request('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});
+q('resetDemo').onclick=()=>{
+ if(!confirm('Atjaunot sākotnējos testa datus? Šajā pārlūkā veiktās testa izmaiņas tiks notīrītas.'))return;
+ write(samples());reset(P);reset(L);q('month').value='2026-05';render();notify('Atjaunoti divi sākotnējie testa darbinieki.');
 };
-q('sendLink').querySelector('button').disabled=false;
-void completeLogin();
+render();q('preview-note').hidden=true;if(memoryOnly)notify('');
 </script></body></html>
