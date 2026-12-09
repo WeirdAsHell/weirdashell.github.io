@@ -13,6 +13,8 @@
 #dayInfo{padding:.5rem .7rem;background:#eef4eb;border-radius:.5rem;margin-top:.7rem}.warning{color:#744400}#leaveError,#personError{margin-top:.55rem}#leaveError:empty,#personError:empty,#leaveStatus:empty{display:none}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}.section-head h2{margin-bottom:.25rem}.field-note{font-size:.88rem;margin:.5rem 0}.forms{scroll-margin:1rem}
 @media(max-width:550px){main{padding:.7rem} .card{padding:.7rem}.tiles{gap:.15rem}#calendar .tile{min-height:3.1rem}.tile .person-label{display:none}.tile .person-icon{display:block}.tile small.holiday-marker{font-size:.59rem}.monthbar label{min-width:7rem}.monthbar button{padding:.35rem .42rem}.week{font-size:.72rem}}
+
+.team-toolbar{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-top:.7rem}.team-toolbar>*{max-width:100%}.team-hidden{display:none}.text-button{background:none;border:0;text-align:left;color:#294936;text-decoration:underline;padding:.2rem .08rem}.profile summary{font-weight:750}.team-row{padding:.5rem 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}.team-row .actions{margin:0}.tag{display:inline-block;border-radius:100px;padding:.05rem .5rem;background:#eef2ec}.tag.overdue{background:#ffeadf;color:#831c15}.tag.completed{background:#deefe0;color:#25442b}.person-dialog{border:1px solid #d5dbd1;border-radius:1rem;padding:1rem;width:min(51rem,calc(100vw - 1rem));max-height:90vh;overflow:auto;color:var(--ink)}.person-dialog::backdrop{background:#18251dbb}.person-dialog input{width:100%}.person-dialog:focus-visible{outline:2px solid #294936}.person-dialog p:empty{display:none}#deadlineList{margin-top:.7rem}#teamTaskForm{margin-block:1rem}.team-ref{overflow-wrap:anywhere}.compact h3{margin:.5rem 0}
 </style></head>
 <body><main>
 <div class="label">Garāžas Studija · HR</div><h1>Atvaļinājumi</h1>
@@ -33,6 +35,12 @@
 <div id="workspace" hidden>
 <div class="quick"><button id="openLeave" type="button">Pievienot atvaļinājumu</button><button id="openPerson" type="button">Pievienot darbinieku</button><button id="signOut" type="button">Izrakstīties</button></div>
 <p id="message" role="status" aria-live="polite"></p>
+<section class="card" aria-labelledby="deadlineTitle">
+<div class="section-head"><h2 id="deadlineTitle">HR termiņi</h2><button id="openDeadlineTask" type="button">Pievienot termiņu</button></div>
+<p class="muted field-note" id="deadlineSummary"></p>
+<div class="team-toolbar"><label>Rādīt<select id="deadlineMode"><option value="soon">Kavētie un nākamās 30 dienas</option><option value="all">Visi atvērtie termiņi</option><option value="done">Pabeigtie</option></select></label></div>
+<div id="deadlineList"></div>
+</section>
 <section class="card" aria-labelledby="teamTitle"><h2 id="teamTitle">Darbinieku atlikumi</h2>
 <div id="people"></div></section>
 <section class="card forms" id="leaveSection" hidden><h2 id="leaveTitle">Pievienot atvaļinājumu</h2>
@@ -54,6 +62,27 @@
 <label>Sākuma atlikuma datums<input name="baseline" type="date"><small>Norādi, ja pārnes jau uzkrātu atlikumu.</small></label>
 </div><p id="personError" class="error" role="alert"></p><div class="actions"><button type="submit">Saglabāt darbinieku</button><button type="button" data-reset="person">Notīrīt</button><button type="button" id="closePerson">Aizvērt</button></div></form></section>
 <section class="card"><details><summary>Izmaiņu vēsture</summary><div id="history"></div></details></section>
+<dialog id="employeeDialog" class="person-dialog" aria-labelledby="cardHeading">
+<div class="section-head"><h2 id="cardHeading">Darbinieka kartīte</h2><button id="closeCard" type="button">Aizvērt</button></div>
+<p id="cardInfo" class="muted"></p><p id="personalDoc" class="team-ref"></p>
+<details class="profile" id="detailEditor"><summary>Labot amatu, slodzi vai dokumentu saiti</summary>
+<form id="detailsForm"><div class="grid">
+<label>Amats<input name="job" maxlength="100"></label>
+<label>Darba slodze, %<input type="number" name="workload" min="0.01" max="100" step="0.01" placeholder="100"></label>
+<label>Saite uz aizsargātu dokumentu mapi<input type="url" name="doc" maxlength="500" placeholder="https://…"><small>Tikai mape ar piekļuves tiesībām, nevis publiski kopīgota saite.</small></label>
+</div><div class="actions"><button type="submit">Saglabāt kartīti</button></div></form></details>
+<p id="cardStatus" role="status" aria-live="polite"></p>
+<div id="cardActions" class="team-toolbar"><button id="addCardTask" type="button">Pievienot uzdevumu</button><button id="initOn" type="button">Pievienot darba sākšanas sarakstu</button><button id="initOff" type="button">Pievienot aiziešanas sarakstu</button></div>
+<form id="teamTaskForm" hidden>
+<h3 id="taskFormTitle">Pievienot termiņu</h3><div class="grid">
+<label>Darbinieks<select name="employee" required></select></label>
+<label>Veids<select name="kind" required><option value="probation">Pārbaudes laiks</option><option value="ovp">Veselības pārbaude (OVP)</option><option value="contract">Terminēts līgums</option><option value="onboard">Darba sākšana</option><option value="offboard">Aiziešana</option><option value="other">Cits</option></select></label>
+<label>Uzdevums<input name="title" maxlength="120" required></label>
+<label>Termiņš<input name="due" type="date"></label>
+</div><p id="taskError" class="error" role="alert"></p>
+<div class="actions"><button type="submit">Saglabāt uzdevumu</button><button type="button" id="closeTask">Atcelt</button></div></form>
+<div id="cardTasks" class="compact"></div>
+</dialog>
 </div></main>
 <script id="logic">
 const DAY=86400000;
@@ -118,7 +147,7 @@ const q=id=>document.getElementById(id),P=q('person'),L=q('leave');
 const fmt=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC'}),monthFmt=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC',month:'long',year:'numeric'}),num=new Intl.NumberFormat('lv-LV',{maximumFractionDigits:2});
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Riga',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const authUrl='https://vxrzoywvqwoboqdtmysf.supabase.co', publicKey='sb_publishable_8eYF4KCdxuSBouV_jMn-0w__mq_P4bY';
-const empty=()=>({people:[],leaves:[],history:[]});
+const empty=()=>({people:[],leaves:[],history:[],tasks:[]});
 let db=empty(),pe=null,le=null,daySelected='',session=null,sessionTimer=null,busy=false;
 const id=()=>crypto.randomUUID();
 function notify(s,bad=false){q('message').textContent=s;q('message').className=bad?'error':''}
@@ -145,21 +174,22 @@ function lock(message=''){
  q('login').elements.namedItem('password').value='';
  for(const x of ['people','leaves','history','calendar','holidays','dayInfo','estimate','forecast','leaveError','personError','message'])q(x).replaceChildren();
  L.elements.namedItem('person').replaceChildren();q('employeeFilter').replaceChildren();
- hide(P,false);hide(L,false);
+ hide(P,false);hide(L,false);closeCard();q('deadlineList').replaceChildren();
 }
 async function loadDb(token=session){
- const [p,l,h]=await Promise.all([
+ const [p,l,h,tasks]=await Promise.all([
   request('/rest/v1/hr_employees?select=*&order=created_at.asc',{token}),
   request('/rest/v1/hr_leave?select=*&order=start_date.desc',{token}),
-  request('/rest/v1/hr_audit_log?select=*&order=changed_at.desc&limit=100',{token})
+  request('/rest/v1/hr_audit_log?select=*&order=changed_at.desc&limit=100',{token}),
+  request('/rest/v1/hr_staff_tasks?select=*&order=due_on.asc.nullslast',{token})
  ]);
  if(!token||token!==session)return false;
- const people=p.map(x=>({id:x.id,name:x.display_name,start:x.employment_start,baseline:x.opening_balance_date??'',opening:x.opening_balance_days,archived:x.archived}));
+ const people=p.map(x=>({id:x.id,name:x.display_name,start:x.employment_start,baseline:x.opening_balance_date??'',opening:x.opening_balance_days,archived:x.archived,job:x.job_title??'',workload:x.workload_percent??'',doc:x.document_url??''}));
  const leaves=l.map(x=>({id:x.id,person:x.employee_id,from:x.start_date,to:x.end_date,void:!!x.cancelled_at}));
- const noun={hr_employees:'Darbinieks',hr_leave:'Atvaļinājums'},verb={INSERT:'Pievienots',UPDATE:'Labots',DELETE:'Dzēsts'};
- const info=x=>x ? x.display_name??((people.find(y=>y.id===x.employee_id)?.name??'Darbinieks')+' · '+x.start_date+' līdz '+x.end_date+(x.cancelled_at?' (anulēts)':'')) : '';
+ const noun={hr_employees:'Darbinieks',hr_leave:'Atvaļinājums',hr_staff_tasks:'HR uzdevums'},verb={INSERT:'Pievienots',UPDATE:'Labots',DELETE:'Dzēsts'};
+ const info=x=>x ? x.display_name??x.label??((people.find(y=>y.id===x.employee_id)?.name??'Darbinieks')+' · '+x.start_date+' līdz '+x.end_date+(x.cancelled_at?' (anulēts)':'')) : '';
  const history=h.map(x=>({at:x.changed_at,s:noun[x.entity]+': '+(x.after_data?.cancelled_at&&!x.before_data?.cancelled_at?'Anulēts':verb[x.action])+' · '+[info(x.before_data),info(x.after_data)].filter(Boolean).join(' → ')}));
- db={people,leaves,history};return true;
+ db={people,leaves,history,tasks};return true;
 }
 async function save(table,record,existing,onSuccess,onError){
  if(busy||!session)return;
@@ -230,17 +260,20 @@ function render(){
  for(const p of db.people){
   const b=remaining(p,db.leaves,date(today)),plan=futureDays(p,db.leaves,date(today));
   const balance=b===null?'Atskaites datums vēl nav pienācis':num.format(b)+' kalendāra d.';
-  row(people,p.name,p.archived?'Arhivēts':('Atlikums šodien: '+balance+' · Ieplānots: '+num.format(plan)+' kalendāra d.'),[btn('Labot',()=>edit(P,p)),btn(p.archived?'Atjaunot':'Arhivēt',()=>togglePerson(p))]);
+  row(people,p.name,p.archived?'Arhivēts':('Atlikums šodien: '+balance+' · Ieplānots: '+num.format(plan)+' kalendāra d.'),[btn('Kartīte',()=>openCard(p.id)),btn('Labot',()=>edit(P,p)),btn(p.archived?'Atjaunot':'Arhivēt',()=>togglePerson(p))]);
+  const name=people.lastElementChild?.querySelector('strong');if(name){const open=btn(p.name,()=>openCard(p.id));open.className='text-button';name.replaceChildren(open)}
  }
  if(!db.people.length)people.append(el('p','Nav darbinieku. Vari pievienot testa darbinieku.'));
  for(const x of db.history)row(his,x.s,new Date(x.at).toLocaleString('lv-LV',{timeZone:'Europe/Riga'}));
  if(!db.history.length)his.append(el('p','Izmaiņu vēl nav.'));
- calendar();estimate();
+ calendar();estimate();renderDeadlines();refreshCard();
 }
 function renderDay(t,h,people){
  const out=q('dayInfo');out.hidden=false;out.replaceChildren(el('strong',fmt.format(t)));
  if(h)out.append(el('div',h));
- if(people.length)out.append(el('div','Prombūtnē: '+people.join(', ')));
+ if(people.length){const picks=el('div','Prombūtnē: ');
+  for(const p of people){const a=btn(p.name,()=>openCard(p.id));a.className='text-button';picks.append(a,document.createTextNode(' '))}
+  out.append(picks)}
 }
 function calendar(){
  const box=q('calendar'),legend=q('holidays'),list=q('leaves');box.replaceChildren();legend.replaceChildren();list.replaceChildren();q('dayInfo').hidden=true;
@@ -252,21 +285,21 @@ function calendar(){
  for(let i=0;i<(wd(first)+6)%7;i++)box.append(el('div',null,'tile blank'));
  for(let t=first;t<next;t+=DAY){
    const s=iso(t),hits=monthly.filter(l=>!l.void&&l.from<=s&&l.to>=s);
-   const holiday=holidayInfo(y).labels.get(t),names=hits.map(l=>db.people.find(p=>p.id===l.person)?.name).filter(Boolean);
+   const holiday=holidayInfo(y).labels.get(t),dayPeople=hits.map(l=>db.people.find(p=>p.id===l.person)).filter(Boolean),names=dayPeople.map(p=>p.name);
    const desc=[holiday,...names].filter(Boolean).join(' · ');
    const display=String(new Date(t).getUTCDate());
    const tile=desc?btn(display,()=>{
     daySelected=daySelected===s?'':s;
     for(const n of box.querySelectorAll('button[aria-pressed]'))n.setAttribute('aria-pressed','false');
     tile.setAttribute('aria-pressed',String(daySelected===s));
-    if(daySelected)renderDay(t,holiday,names);else q('dayInfo').hidden=true;
+    if(daySelected)renderDay(t,holiday,dayPeople);else q('dayInfo').hidden=true;
    }):el('div',display);
    tile.className='tile'+(hits.length?' active':'')+(holiday?' holiday':'');
    for(const name of names.slice(0,2))tile.append(el('small',name,'person-label'));
    if(names.length>2)tile.append(el('small','+'+(names.length-2),'person-label'));
    if(names.length)tile.append(el('small',names.length+' atv.','person-icon'));
    if(holiday){tile.append(el('small','Svētki','holiday-marker'));legend.append(el('li',fmt.format(t)+' · '+holiday))}
-   if(desc){tile.setAttribute('aria-label',fmt.format(t)+': '+desc);tile.title=desc;tile.setAttribute('aria-pressed',String(daySelected===s));if(daySelected===s)renderDay(t,holiday,names)}
+   if(desc){tile.setAttribute('aria-label',fmt.format(t)+': '+desc);tile.title=desc;tile.setAttribute('aria-pressed',String(daySelected===s));if(daySelected===s)renderDay(t,holiday,dayPeople)}
    box.append(tile)
  }
  for(const l of [...monthly].sort((a,b)=>a.from.localeCompare(b.from))){
@@ -287,8 +320,9 @@ P.onsubmit=e=>{
   const name=val(P,'name').trim(),start=val(P,'start'),baseline=val(P,'baseline'),opening=Number(val(P,'opening'));
   if(!name||!Number.isFinite(date(start))||baseline&&(!Number.isFinite(date(baseline))||baseline<start)||!baseline&&opening!==0)throw new Error('Pārbaudi atskaites datumu. Ja ir sākuma atlikums, norādi arī tā datumu.');
   if(db.leaves.some(l=>l.person===pe&&!l.void&&l.from<start))throw new Error('Darba sākums nevar būt pēc reģistrēta atvaļinājuma.');
-  save('hr_employees',{id:pe??id(),display_name:name,employment_start:start,opening_balance_days:opening,opening_balance_date:baseline||null},!!pe,
-    ()=>{hide(P);render();notify('Darbinieks saglabāts.')},s=>{errorBox(P).textContent=s});
+  const existing=!!pe, pid=pe??id();
+  save('hr_employees',{id:pid,display_name:name,employment_start:start,opening_balance_days:opening,opening_balance_date:baseline||null},existing,
+    ()=>{hide(P);render();notify('Darbinieks saglabāts.');if(!existing)openCard(pid)},s=>{errorBox(P).textContent=s});
  }catch(e){errorBox(P).textContent=e.message}
 };
 L.oninput=()=>{errorBox(L).textContent='';estimate()};L.onsubmit=e=>{
@@ -309,6 +343,107 @@ q('thisMonth').onclick=()=>{q('month').value=today.slice(0,7);monthChange()};
 q('sampleMonth').onclick=()=>{q('month').value='2026-05';q('employeeFilter').value='';monthChange()};
 q('openPerson').onclick=()=>{reset(P);show(P)};q('closePerson').onclick=()=>hide(P);
 q('openLeave').onclick=()=>{reset(L);const f=q('employeeFilter').value;if(f&&db.people.some(p=>p.id===f&&!p.archived))set(L,{person:f});estimate();show(L)};q('closeLeave').onclick=()=>hide(L);
+const taskTypes={probation:'Pārbaudes laiks',ovp:'Veselības pārbaude (OVP)',contract:'Terminēts līgums',onboard:'Darba sākšana',offboard:'Aiziešana',other:'Cits uzdevums'};
+const starter={
+ onboard:['Pārbaudīt, vai darba līgums un nepieciešamie dokumenti ir sakārtoti','Ieplānot ievadapmācību un darba drošības instruktāžu','Sagatavot darba rīkus un piekļuves'],
+ offboard:['Vienoties par inventāra un piekļuves līdzekļu atdošanu','Ieplānot darba sistēmu piekļuves slēgšanu','Nodot grāmatvedībai aktuālo atvaļinājuma atlikumu']
+};
+const taskForm=q('teamTaskForm'),details=q('detailsForm'),dialog=q('employeeDialog');
+let activePerson='', taskId=null;
+function statusCard(s,bad=false){q('cardStatus').textContent=s;q('cardStatus').className=bad?'error':''}
+function safeLink(s){
+ try{const u=new URL(String(s));return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.href:null}catch{return null}
+}
+function taskLine(t,overview=false){
+ const r=el('div',null,'team-row'),body=el('div'),action=el('div',null,'actions'),p=db.people.find(x=>x.id===t.employee_id);
+ body.append(el('strong',t.label),el('br'));
+ body.append(el('small',[taskTypes[t.kind],overview?p?.name:null,t.due_on?fmt.format(date(t.due_on)):'Bez termiņa'].filter(Boolean).join(' · ')));
+ const overdue=!t.done_at&&t.due_on&&t.due_on<today;
+ action.append(el('span',t.done_at?'Pabeigts':overdue?'Kavēts':'Jāizdara','tag '+(t.done_at?'completed':overdue?'overdue':'')));
+ if(overview&&p){action.append(btn('Kartīte',()=>openCard(p.id)));action.append(btn(t.done_at?'Atvērt no jauna':'Pabeigt',()=>toggleTask(t)));}
+ else action.append(btn('Labot',()=>openTask(t)),btn(t.done_at?'Atvērt no jauna':'Pabeigt',()=>toggleTask(t)));
+ r.append(body,action);return r
+}
+function deadlineRows(mode='soon'){
+ const through=iso(date(today)+30*DAY), all=db.tasks.filter(t=>!t.cancelled_at&&t.due_on);
+ return all.filter(t=>mode==='done'?!!t.done_at:!t.done_at&&(mode==='all'||t.due_on<=through)).sort((a,b)=>a.due_on.localeCompare(b.due_on));
+}
+function renderDeadlines(){
+ const box=q('deadlineList'),mode=q('deadlineMode').value||'soon';box.replaceChildren();
+ const soon=deadlineRows(),over=soon.filter(t=>t.due_on<today).length;
+ q('deadlineSummary').textContent='Kavēti: '+over+' · Nākamajās 30 dienās (ieskaitot šodienu): '+(soon.length-over);
+ const rows=deadlineRows(mode);for(const t of rows)box.append(taskLine(t,true));
+ if(!rows.length)box.append(el('p',mode==='done'?'Nav pabeigtu uzdevumu ar termiņu.':'Šajā skatā nav atvērtu termiņu.','muted'));
+}
+function refreshCard(){
+ if(!dialog.open)return;
+ const p=db.people.find(x=>x.id===activePerson), dest=q('cardTasks'), doc=q('personalDoc');dest.replaceChildren();doc.replaceChildren();
+ q('cardHeading').textContent=p?p.name:'Pievienot termiņu';
+ q('cardInfo').hidden=!p;q('detailEditor').hidden=!p;q('cardActions').hidden=!p;
+ if(!p)return;
+ const balance=remaining(p,db.leaves,date(today));
+ q('cardInfo').textContent=[p.job||'Amats nav norādīts',p.workload===''?'Slodze nav norādīta':num.format(p.workload)+'% slodze','Darba sākums '+fmt.format(date(p.start)),balance===null?'Atskaites datums vēl nav pienācis':'Atlikums šodien: '+num.format(balance)+' kalendāra d.',p.archived?'Arhivēts':null].filter(Boolean).join(' · ');
+ const link=safeLink(p.doc); if(link){const a=el('a','Atvērt dokumentu mapi');a.href=link;a.target='_blank';a.rel='noopener noreferrer';doc.append(a)}
+ const tasks=db.tasks.filter(t=>t.employee_id===p.id&&!t.cancelled_at);
+ for(const [title, belongs] of [['Termiņi un citi uzdevumi',t=>!['onboard','offboard'].includes(t.kind)],['Darba sākšana',t=>t.kind==='onboard'],['Aiziešana',t=>t.kind==='offboard']]){
+  const group=tasks.filter(belongs),d=el('section');d.append(el('h3',title+' · '+group.filter(t=>t.done_at).length+'/'+group.length+' pabeigti'));
+  if(!group.length)d.append(el('p','Nav uzdevumu.','muted'));
+  for(const t of group)d.append(taskLine(t));dest.append(d);
+ }
+}
+function closeCard(){
+ if(dialog.open)dialog.close(); activePerson='';taskId=null;taskForm.reset();taskForm.hidden=true;details.reset();q('detailEditor').open=false;
+ q('cardTasks').replaceChildren();q('personalDoc').replaceChildren();q('cardInfo').textContent='';q('cardHeading').textContent='Darbinieka kartīte';q('taskError').textContent='';statusCard('');
+}
+dialog.addEventListener('close',()=>{activePerson='';taskId=null;taskForm.hidden=true});
+function openCard(pid){
+ const p=db.people.find(x=>x.id===pid);if(!p)return;
+ activePerson=pid;taskId=null;taskForm.reset();taskForm.hidden=true;statusCard('');
+ q('detailEditor').open=false;set(details,{job:p.job,workload:p.workload,doc:p.doc});
+ if(!dialog.open)dialog.showModal();refreshCard();q('closeCard').focus();
+}
+function openTask(t=null){
+ if(!db.people.length){notify('Vispirms pievieno testa darbinieku.',true);return}
+ taskId=t?.id??null;taskForm.reset();const pick=taskForm.elements.namedItem('employee');
+ pick.replaceChildren(new Option('Izvēlies darbinieku',''));
+ for(const p of db.people)pick.append(new Option(p.name+(p.archived?' (arhivēts)':''),p.id));
+ set(taskForm,{employee:t?.employee_id??activePerson,kind:t?.kind??(activePerson?'other':'probation'),title:t?.label??'',due:t?.due_on??''});
+ pick.disabled=!!activePerson;
+ q('taskFormTitle').textContent=t?'Labot uzdevumu':'Pievienot uzdevumu';q('taskError').textContent='';
+ taskForm.hidden=false;statusCard('');if(!dialog.open)dialog.showModal();refreshCard();
+ taskForm.querySelector(activePerson?'input':'select').focus();
+}
+function toggleTask(t){
+ save('hr_staff_tasks',{id:t.id,done_at:t.done_at?null:new Date().toISOString()},true,()=>{render();if(dialog.open)statusCard('Uzdevuma statuss saglabāts.');else notify('Uzdevuma statuss saglabāts.')},s=>dialog.open?statusCard(s,true):notify(s,true));
+}
+async function createChecklist(kind){
+ if(busy||!session||!activePerson)return;busy=true;const token=session,pid=activePerson;
+ const rows=starter[kind].map((label,i)=>({employee_id:pid,kind,label,template_key:kind+'-'+(i+1)}));
+ try{
+  const result=await request('/rest/v1/hr_staff_tasks?on_conflict=employee_id,template_key',{method:'POST',token,body:rows,prefer:'resolution=ignore-duplicates,return=representation'});
+  if(await loadDb(token)){render();statusCard(result.length?'Saraksts pievienots. Termiņus vari norādīt pie katra uzdevuma.':'Šis saraksts jau ir pievienots.')}
+ }catch(e){if(token===session)statusCard(e.message,true)}finally{busy=false}
+}
+details.onsubmit=e=>{
+ e.preventDefault();const p=db.people.find(x=>x.id===activePerson);if(!p)return;
+ const doc=val(details,'doc').trim(),work=val(details,'workload');if(doc&&!safeLink(doc)){statusCard('Ievadi derīgu https saiti uz aizsargātu mapi.',true);return}
+ save('hr_employees',{id:p.id,job_title:val(details,'job').trim()||null,workload_percent:work===''?null:Number(work),document_url:doc?safeLink(doc):null},true,
+ ()=>{render();q('detailEditor').open=false;statusCard('Kartīte saglabāta.')},s=>statusCard(s,true));
+};
+taskForm.onsubmit=e=>{
+ e.preventDefault();const emp=val(taskForm,'employee'),kind=val(taskForm,'kind'),label=val(taskForm,'title').trim(),due=val(taskForm,'due');
+ const error=q('taskError');error.textContent='';
+ if(!db.people.some(x=>x.id===emp)||!taskTypes[kind]||!label){error.textContent='Izvēlies darbinieku un norādi uzdevumu.';return}
+ if(!due&&['probation','ovp','contract'].includes(kind)){error.textContent='Šim uzdevumam norādi termiņu.';return}
+ save('hr_staff_tasks',{id:taskId??id(),employee_id:emp,kind,label,due_on:due||null},!!taskId,()=>{
+  taskId=null;taskForm.hidden=true;if(!activePerson)closeCard();render();if(dialog.open)statusCard('Uzdevums saglabāts.');else notify('Uzdevums saglabāts.');
+ },s=>{error.textContent=s});
+};
+q('openDeadlineTask').onclick=()=>{activePerson='';openTask()};
+q('closeCard').onclick=closeCard;q('closeTask').onclick=()=>{taskId=null;taskForm.hidden=true;if(!activePerson)closeCard()};
+q('deadlineMode').onchange=renderDeadlines;q('addCardTask').onclick=()=>openTask();
+q('initOn').onclick=()=>void createChecklist('onboard');q('initOff').onclick=()=>void createChecklist('offboard');
+
 const loginForm=q('login'),loginButton=loginForm.querySelector('button'),setupForm=q('setupForm'),setupButton=setupForm.querySelector('button');
 const adminId='9b4a2673-d898-4719-bc8d-eb5c97351f7e', returnUrl='https://garazasstudija.lv/hr/';
 let recovery=null, recoveryTimer=null;
