@@ -7,6 +7,7 @@
 .guest-card summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;min-height:44px}.guest-card summary::-webkit-details-marker{display:none}.guest-card summary small{display:block}.guest-card summary strong{font-size:1.2rem}.guest-plus::before{content:'+';font-size:1.3rem;color:var(--green)}.guest-card[open] .guest-plus::before{content:'−'}.guest-card form{margin-top:14px}.guest-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}.guest-grid fieldset{min-width:0;margin:0;padding:10px;border:1px solid var(--line);border-radius:8px}.guest-grid legend{font-weight:700}.guest-kerf{max-width:215px;margin-top:12px}#guest-results{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .public-view>header{display:none}.public-view .guest-card h1{font-size:clamp(1.65rem,5vw,2.1rem);margin:0 0 12px}.compact-login summary{cursor:pointer;font-weight:650}.compact-login form{padding-top:12px}.button-link{display:inline-flex;align-items:center;text-decoration:none;min-height:43px;padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-weight:650}.button-link:not([href]){display:none}#print-preview{width:min(720px,94vw)}#print-preview>p{margin-top:12px}.print-actions{position:sticky;top:0;background:white;z-index:1;padding-bottom:8px}.print-actions form{margin:0}
 .guest-types{margin:0 0 12px;border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}.guest-types legend{font-weight:700}.guest-type-row{display:flex;gap:8px;align-items:end;margin-bottom:8px}.guest-type-row label{flex:1}.guest-size-row{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}.guest-size-row .row{margin-bottom:0}.guest-material-block+.guest-material-block{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.stock-length{flex:1;min-width:0}.stock-length summary{cursor:pointer;overflow-wrap:anywhere}.stock-length>.line{margin:6px 0 0 10px}
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
 <main id="auth-screen"><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
@@ -140,13 +141,48 @@ function opts(sel){return state.materials.map(m=>'<option value="'+e(m.id)+'"'+(
 function mat(id){return state.materials.find(m=>m.id===id)}
 function stat(){const a=state.stock.filter(b=>!b.reserved);const pairs=[[f(a.length),'Pieejami gabali'],[f(a.reduce((n,b)=>n+b.len,0)/1000)+' m','Kopgarums (visi veidi)'],[f(state.orders.filter(o=>o.status==='reserved').length),'Atvērti pasūtījumi']];$('#metrics').innerHTML=pairs.map(([v,t])=>'<div class="metric"><strong>'+v+'</strong><small>'+t+'</small></div>').join('');}
 function matField(id,sel){return '<label>Materiāla veids<select id="'+id+'">'+opts(sel)+'</select></label>'}
+const stockKind=b=>b.kind==='offcut'?'offcut':'bar';
+function stockGroups(units){
+ const groups=new Map();
+ for(const x of units){
+  if(!groups.has(x.len))groups.set(x.len,[]);
+  groups.get(x.len).push(x);
+ }
+ return [...groups.values()];
+}
+function stockQuantity(value,minimum){
+ const n=Number(value);
+ if(value===null||String(value).trim()===''||!Number.isSafeInteger(n)||n<minimum||n>5000)
+  throw Error('Ievadi veselu gabalu skaitu no '+minimum+' līdz 5000.');
+ return n;
+}
+function addStockPieces(s,material,len,kind,qty){
+ if(!s.materials.some(m=>m.id===material)||!Number.isFinite(len)||len<1||len>100000||!['bar','offcut'].includes(kind))throw Error('Pārbaudi materiāla veidu un garumu.');
+ for(let i=0;i<qty;i++)s.stock.push({id:'M-'+nextId(s),material,len,kind});
+}
+function matchingStock(s,sample){
+ return s.stock.filter(b=>!b.reserved&&b.material===sample.material&&stockKind(b)===stockKind(sample)&&b.len===sample.len);
+}
+function changeStockQuantity(s,sample,qty){
+ const same=matchingStock(s,sample);
+ if(qty>same.length)addStockPieces(s,sample.material,sample.len,stockKind(sample),qty-same.length);
+ if(qty<same.length){
+  const remove=new Set(same.slice(qty).map(b=>b.id));
+  s.stock=s.stock.filter(b=>!remove.has(b.id));
+ }
+}
+const quantityField=(min,qty)=>'<label>Gabalu skaits<input name="stockQty" type="number" inputmode="numeric" min="'+min+'" max="5000" step="1" required value="'+e(qty)+'"></label>';
 function renderStock(){
  const itemRow=b=>'<div class="line"><div><strong class="qty">'+f(b.len)+' mm</strong><br><small class="stock-id">'+e(b.id)+(b.reserved?' · Rezervēts: '+e(b.reserved):' · Pieejams')+'</small></div>'+(b.reserved?'':'<div class="actions"><button data-act="edit-stock" data-id="'+e(b.id)+'">Labot</button><button class="danger" data-act="remove-stock" data-id="'+e(b.id)+'">Norakstīt</button></div>')+'</div>';
- const group=(title,units)=>'<section class="stock-group"><h3>'+title+' <span class="chip">'+f(units.length)+'</span></h3>'+(units.length?units.map(itemRow).join(''):'<p class="muted">Nav neviena gabala.</p>')+'</section>';
+ const availableGroup=units=>stockGroups(units).map(xs=>{
+  const available=xs.filter(x=>!x.reserved),reserved=xs.length-available.length;
+  return '<div class="line"><details class="stock-length"><summary><strong>'+f(xs[0].len)+' mm</strong> · '+f(available.length)+' gab. pieejami'+(reserved?' · '+f(reserved)+' rezervēti':'')+'</summary>'+xs.map(itemRow).join('')+'</details><div class="actions"><button type="button" data-act="edit-stock-count" data-id="'+e(xs[0].id)+'">Labot skaitu</button></div></div>';
+ }).join('');
+ const group=(title,units)=>'<section class="stock-group"><h3>'+title+' <span class="chip">'+f(units.length)+'</span></h3>'+(units.length?availableGroup(units):'<p class="muted">Nav neviena gabala.</p>')+'</section>';
  const listing=state.materials.map(m=>{
   const selected=m.id===stockMat;
   const items=state.stock.filter(b=>b.material===m.id).sort((a,b)=>Number(!!a.reserved)-Number(!!b.reserved)||b.len-a.len);
-  return '<div class="material-entry"><button class="material-toggle" type="button" aria-expanded="'+selected+'" aria-controls="stock-'+e(m.id)+'" data-act="toggle-material" data-id="'+e(m.id)+'"><span>'+e(m.name)+'</span><span class="material-plus" aria-hidden="true">'+(selected?'−':'+')+'</span></button><div class="material-content" id="stock-'+e(m.id)+'"'+(selected?'':' hidden')+'>'+(selected?'<div class="actions"><button class="primary" data-act="add-stock">Pievienot gabalu</button></div>'+group('Pilnie gabali',items.filter(x=>x.kind!=='offcut'))+group('Atgriezumi',items.filter(x=>x.kind==='offcut')):'')+'</div></div>';
+  return '<div class="material-entry"><button class="material-toggle" type="button" aria-expanded="'+selected+'" aria-controls="stock-'+e(m.id)+'" data-act="toggle-material" data-id="'+e(m.id)+'"><span>'+e(m.name)+'</span><span class="material-plus" aria-hidden="true">'+(selected?'−':'+')+'</span></button><div class="material-content" id="stock-'+e(m.id)+'"'+(selected?'':' hidden')+'>'+(selected?'<div class="actions"><button class="primary" data-act="add-stock">Pievienot gabalus</button></div>'+group('Pilnie gabali',items.filter(x=>x.kind!=='offcut'))+group('Atgriezumi',items.filter(x=>x.kind==='offcut')):'')+'</div></div>';
  }).join('');
  return '<div class="card materials-card"><div class="materials-head"><h2>Materiālu veidi</h2><button class="primary" data-act="add-material">Jauns materiāla veids</button></div><div class="materials-list">'+(listing||'<p class="muted">Vēl nav materiālu veidu.</p>')+'</div></div>';
 }
@@ -309,8 +345,19 @@ $('#screen').addEventListener('click',ev=>{
  });
  if(act==='add-stock'||act==='edit-stock'){
   const item=state.stock.find(x=>x.id===id);
-  show(item?'Labot '+item.id:'Pievienot materiāla gabalu',stockFields(item),async fd=>{
-   const len=Number(fd.get('len')),kind=String(fd.get('kind'));await commit(s=>{if(item){const x=s.stock.find(b=>b.id===item.id&&!b.reserved);if(!x)throw Error('Gabals vairs nav pieejams labošanai.');Object.assign(x,{len,kind})}else s.stock.push({id:'M-'+nextId(s),material:stockMat,len,kind})});plan=null;return 'Atlikums saglabāts.';
+  const material=stockMat;
+  show(item?'Labot '+item.id:'Pievienot materiāla gabalus',stockFields(item)+(item?'':quantityField(1,1)),async fd=>{
+   const len=Number(fd.get('len')),kind=String(fd.get('kind')),qty=item?1:stockQuantity(fd.get('stockQty'),1);
+   await commit(s=>{if(item){const x=s.stock.find(b=>b.id===item.id&&!b.reserved);if(!x)throw Error('Gabals vairs nav pieejams labošanai.');Object.assign(x,{len,kind})}else addStockPieces(s,material,len,kind,qty)});plan=null;
+   return item?'Gabals labots.':'Pievienoti '+f(qty)+' gab.';
+  });
+ }
+ if(act==='edit-stock-count'){
+  const sample=state.stock.find(x=>x.id===id);if(!sample)return;
+  const count=matchingStock(state,sample).length;
+  show('Labot pieejamo gabalu skaitu','<p><strong>'+e(mat(sample.material).name)+' · '+f(sample.len)+' mm</strong> · '+(stockKind(sample)==='offcut'?'Atgriezumi':'Pilnie gabali')+'</p>'+quantityField(0,count)+'<p class="muted">Samazinot skaitu, liekos brīvos gabalus noņems no uzskaites. Rezervētie gabali nemainīsies.</p>',async fd=>{
+   const qty=stockQuantity(fd.get('stockQty'),0);
+   await commit(s=>changeStockQuantity(s,sample,qty));plan=null;return 'Atlikumā '+f(qty)+' pieejami gab.';
   });
  }
  if(act==='remove-stock')show('Norakstīt '+id+'?','<p>Šis gabals vairs netiks rādīts starp pieejamajiem materiāliem.</p>',async()=>{await commit(s=>{s.stock=s.stock.filter(x=>x.reserved||x.id!==id)});plan=null;return 'Gabals norakstīts.'},'Norakstīt');
