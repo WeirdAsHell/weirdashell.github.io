@@ -5,22 +5,23 @@
 @media print{body{background:white;color:black;font-size:11pt}body>*:not(#print-area){display:none!important}#print-area{display:block!important;padding:0}.planbar{break-inside:avoid}.bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}.card{padding:0;border:0}h1{font-size:20pt}}
 .materials-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.materials-head h2{margin:0}.material-entry+.material-entry{border-top:1px solid var(--line)}.material-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;text-align:left;border:0;border-radius:4px;padding:8px 6px}.material-toggle[aria-expanded=true]{background:var(--soft)}.material-plus{font-size:1.2rem;color:var(--green)}.material-content{padding:0 6px 12px}.stock-group{margin-top:16px}
 .guest-card summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;min-height:44px}.guest-card summary::-webkit-details-marker{display:none}.guest-card summary small{display:block}.guest-card summary strong{font-size:1.2rem}.guest-plus::before{content:'+';font-size:1.3rem;color:var(--green)}.guest-card[open] .guest-plus::before{content:'−'}.guest-card form{margin-top:14px}.guest-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}.guest-grid fieldset{min-width:0;margin:0;padding:10px;border:1px solid var(--line);border-radius:8px}.guest-grid legend{font-weight:700}.guest-kerf{max-width:215px;margin-top:12px}#guest-results{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.public-view>header{display:none}.public-view .guest-card h1{font-size:clamp(1.65rem,5vw,2.1rem);margin:0 0 12px}.compact-login summary{cursor:pointer;font-weight:650}.compact-login form{padding-top:12px}.button-link{display:inline-flex;align-items:center;text-decoration:none;min-height:43px;padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-weight:650}.button-link:not([href]){display:none}#print-preview{width:min(720px,94vw)}#print-preview>p{margin-top:12px}.print-actions{position:sticky;top:0;background:white;z-index:1;padding-bottom:8px}.print-actions form{margin:0}
 </style></head>
-<body><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
-<main id="auth-screen"><details class="card guest-card" id="guest"><summary><span><strong>Viesis: garināšanas plāns</strong><small>Bez konta un bez datu saglabāšanas</small></span><span class="guest-plus" aria-hidden="true"></span></summary>
+<body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
+<main id="auth-screen"><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
 <form id="guest-form" autocomplete="off">
-<p class="muted">Ievadi viena materiāla pieejamos garumus un vajadzīgās detaļas. Aprēķinā izmanto tikai šeit ievadītos gabalus.</p>
+
 <div class="guest-grid">
 <fieldset><legend>Pieejamie gabali</legend><div id="guest-stock"></div><button type="button" data-guest-add="stock">Pievienot gabalu rindu</button></fieldset>
 <fieldset><legend>Griežamās detaļas</legend><div id="guest-parts"></div><button type="button" data-guest-add="parts">Pievienot detaļu rindu</button></fieldset>
 </div>
 <div class="guest-kerf"><label>Zāģējuma platums, mm<input id="guest-kerf" type="number" inputmode="decimal" min="0" max="30" step="0.1" value="3" required></label></div>
-<div class="actions"><button type="submit" class="primary">Aprēķināt viesa plānu</button><button type="reset">Notīrīt</button></div>
+<div class="actions"><button type="submit" class="primary">Aprēķināt</button><button type="reset">Notīrīt</button></div>
 <p class="warn" id="guest-error" role="status"></p></form>
-<section id="guest-results" hidden aria-live="polite"></section></details>
-<section class="card"><h2>Pieslēgties materiālu uzskaitei</h2><p class="muted">Dati glabājas privāti Supabase. Lapu var atvērt tikai lietotājs, kam piešķirta pieeja.</p><form id="login"><div class="grid"><label>E-pasts<input type="email" name="email" autocomplete="username" required></label><label>Parole<input type="password" name="password" autocomplete="current-password" required></label></div><div class="actions"><button type="submit" class="primary">Pieslēgties</button></div><p class="warn" id="auth-status" role="status"></p></form></section></main>
+<section id="guest-results" hidden aria-live="polite"></section></section>
+<details class="card compact-login" id="login-panel"><summary>Pieslēgties materiālu uzskaitei</summary><form id="login"><div class="grid"><label>E-pasts<input type="email" name="email" autocomplete="username" required></label><label>Parole<input type="password" name="password" autocomplete="current-password" required></label></div><div class="actions"><button type="submit" class="primary">Pieslēgties</button></div><p class="warn" id="auth-status" role="status"></p></form></details></main>
 <main id="workspace" hidden><nav aria-label="Sadaļas"><button data-tab="stock">Materiāli</button><button data-tab="plan">Garināšana</button><button data-tab="orders">Pasūtījumi</button></nav><div class="actions" style="margin:0 0 12px"><button id="signout">Izrakstīties</button><button id="refresh">Atjaunot atlikumus</button></div><div id="metrics" class="summary"></div><section id="screen"></section><div id="notice" class="note" role="status" aria-live="polite"></div><p id="storage" class="page-foot">Izmaiņas saglabājas Supabase un ir pieejamas citās ierīcēs ar to pašu kontu. Materiālu veidi, kas sākas ar TESTA, ir piemēri.</p></main>
-<div id="print-area" class="print-only"></div><dialog id="dialog"></dialog>
+<div id="print-area" class="print-only"></div><dialog id="dialog"></dialog><dialog id="print-preview" aria-labelledby="print-title"><h2 id="print-title">Garināšanas saraksts</h2><div class="actions print-actions"><button class="primary" type="button" id="share-pdf" hidden>Kopīgot PDF</button><a class="button-link" id="open-pdf" target="_blank" rel="noopener">Atvērt PDF</a><a class="button-link" id="save-pdf" download="garinasanas-saraksts.pdf">Lejupielādēt PDF</a><button type="button" id="native-print">Drukāt</button><form method="dialog"><button>Aizvērt</button></form></div><p class="muted">Ja drukas logs neatveras, atver PDF vai kopīgo to un izvēlies drukāšanu.</p><div id="print-preview-body"></div><p class="warn" id="pdf-warning" role="status"></p></dialog>
 <script id="core">
 const round=n=>Math.round(n*1000)/1000;
 const fitting=(len,part,kerf)=>Math.abs(len-part)<0.0001?0:len>=part+kerf?round(len-part-kerf):null;
@@ -121,14 +122,14 @@ async function commit(operation){
 function signOut(message=''){
  session=null;state=null;revision=null;plan=null;tab='stock';stockMat=null;planMat=null;kerf='3';rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}];
  if($('#dialog').open)$('#dialog').close();
- $('#screen').replaceChildren();$('#metrics').replaceChildren();$('#print-area').replaceChildren();note('');$('#workspace').hidden=true;$('#auth-screen').hidden=false;$('#auth-status').textContent=message;
+ $('#screen').replaceChildren();$('#metrics').replaceChildren();$('#print-area').replaceChildren();note('');$('#workspace').hidden=true;$('#auth-screen').hidden=false;document.body.classList.add('public-view');$('#auth-status').textContent=message;
 }
 $('#login').addEventListener('submit',async ev=>{
  ev.preventDefault();const fd=new FormData(ev.target),b=ev.target.querySelector('button');b.disabled=true;$('#auth-status').textContent='Pieslēdzas…';
  let loggedIn=false;
  try{
   session=await request('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(fd.get('email')).trim(),password:String(fd.get('password'))})});
-  loggedIn=true; await readState();resetGuest();$('#guest').open=false;$('#auth-screen').hidden=true;$('#workspace').hidden=false;$('#auth-status').textContent='';render();ev.target.reset();
+  loggedIn=true; await readState();resetGuest();$('#login-panel').open=false;$('#auth-screen').hidden=true;$('#workspace').hidden=false;document.body.classList.remove('public-view');$('#auth-status').textContent='';render();ev.target.reset();
  }catch(err){signOut(loggedIn?err.message:'Neizdevās pieslēgties. Pārbaudi kontu, paroli un tīkla savienojumu.');ev.target.elements.password.value=''}
  finally{b.disabled=false}
 });
@@ -168,7 +169,73 @@ function renderOrders(){
 function render(){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab==='stock';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():renderPlan()}
 function remember(){const form=$('#planForm');if(!form)return;planMat=$('#planMat').value;kerf=form.elements.kerf.value;rows=[...form.querySelectorAll('.row')].map(r=>({len:r.querySelector('[name=len]').value,qty:r.querySelector('[name=qty]').value}))}
 function clearPlan(){plan=null;$('#plan-results')?.remove()}
-function print(p,title){$('#print-area').innerHTML='<h1>'+e(title)+'</h1>'+detail(p);window.print()}
+let pdfUrl=null;
+function pdfBlob(jpegs){
+ const encoder=new TextEncoder(),chunks=[], offsets=[0];let cursor=0;
+ function add(value){const bytes=typeof value==='string'?encoder.encode(value):value;chunks.push(bytes);cursor+=bytes.length}
+ function obj(i,parts){offsets[i]=cursor;add(i+' 0 obj\n');for(const part of parts)add(part);add('\nendobj\n')}
+ add('%PDF-1.4\n');
+ obj(1,['<< /Type /Catalog /Pages 2 0 R >>']);
+ obj(2,['<< /Type /Pages /Count '+jpegs.length+' /Kids ['+jpegs.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>']);
+ jpegs.forEach((jpg,i)=>{
+  const pg=3+3*i, im=pg+1, co=pg+2, cmd='q 595 0 0 842 0 0 cm /Im0 Do Q\n';
+  obj(pg,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+co+' 0 R >>']);
+  obj(im,['<< /Type /XObject /Subtype /Image /Width 1190 /Height 1684 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
+  obj(co,['<< /Length '+cmd.length+' >>\nstream\n'+cmd+'endstream']);
+ });
+ const xref=cursor;
+ add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+ offsets.slice(1).forEach(n=>add(String(n).padStart(10,'0')+' 00000 n \n'));
+ add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+ return new Blob(chunks,{type:'application/pdf'});
+}
+function planPdf(p,title){
+ const sheets=[];let canvas,ctx,y,page=0;
+ function close(){if(!canvas)return;ctx.fillStyle='#45524d';ctx.font='11px sans-serif';ctx.fillText('Garināšanas saraksts  ·  '+page,38,810);const binary=atob(canvas.toDataURL('image/jpeg',.91).split(',')[1]);sheets.push(Uint8Array.from(binary,ch=>ch.charCodeAt(0)));canvas.width=1;canvas.height=1}
+ function open(){
+  close();canvas=document.createElement('canvas');canvas.width=1190;canvas.height=1684;
+  ctx=canvas.getContext('2d',{alpha:false});ctx.scale(2,2);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,595,842);ctx.fillStyle='#20332b';ctx.font='bold 12px sans-serif';ctx.fillText('GARINĀŠANA',38,35);page++;y=62;
+ }
+ function text(s,size=14,bold=false){
+  const words=String(s).split(/\s+/u);const lines=[];let ln='';
+  const font=(bold?'bold ':'')+size+'px sans-serif';ctx.font=font;
+  for(const w of words){const next=ln?ln+' '+w:w;if(ln&&ctx.measureText(next).width>519){lines.push(ln);ln=w}else ln=next}if(ln)lines.push(ln);
+  for(const l of lines){if(y>780)open();ctx.font=font;ctx.fillStyle='#172924';ctx.fillText(l,38,y,519);y+=size+6}
+ }
+ open();text(title,22,true);text(p.materialName+'  ·  Zāģējuma platums '+f(p.kerf)+' mm');
+ if(p.rows?.length)text('Vajadzīgs: '+countParts(p.rows.flatMap(r=>Array(r.qty).fill(r.len))));
+ if(p.missing?.length)text('Nepietiek materiāla: '+countParts(p.missing),14,true);
+ y+=8;
+ for(const [i,b] of p.bars.entries()){
+  if(y>706)open();
+  text(b.id+'  ·  '+f(b.len)+' mm',16,true);
+  text('Griešanas secība: '+b.cuts.map(c=>f(c.len)).join(' + ')+' mm');
+  text('Zāģējuma zudums: '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm  ·  Atlikums: '+f(p.actual?p.actual[i]:b.rest)+' mm');
+  y+=9;
+ }
+ if(!p.bars.length)text('No ievadītajiem gabaliem detaļas nevar izvietot.');
+ close();return pdfBlob(sheets);
+}
+function print(p,title){
+ const d=$('#print-preview'),share=$('#share-pdf'),links=[$('#open-pdf'),$('#save-pdf')];
+ if(pdfUrl) URL.revokeObjectURL(pdfUrl);pdfUrl=null;
+ for(const l of links)l.removeAttribute('href');
+ share.hidden=true;$('#pdf-warning').textContent='';
+ const markup=detail(p);$('#print-area').innerHTML='<h1>'+e(title)+'</h1>'+markup;
+ $('#print-title').textContent=title;$('#print-preview-body').innerHTML=markup;
+ $('#native-print').onclick=()=>window.print();
+ d.showModal();
+ try{
+  const blob=planPdf(p,title);pdfUrl=URL.createObjectURL(blob);for(const l of links)l.href=pdfUrl;
+  if(typeof File==='function'&&navigator.share&&navigator.canShare){
+   const file=new File([blob],'garinasanas-saraksts.pdf',{type:'application/pdf'});
+   if(navigator.canShare({files:[file]})){
+    share.hidden=false;share.onclick=()=>navigator.share({files:[file]}).catch(err=>{if(err.name!=='AbortError')$('#pdf-warning').textContent='Kopīgošana neizdevās. Izmanto PDF lejupielādi.'});
+   }
+  }
+ }catch(err){$('#pdf-warning').textContent='PDF neizdevās izveidot. Vari izmantot pārlūka drukāšanu.'}
+}
 function show(title,fields,save,submit='Saglabāt'){
  const d=$('#dialog');d.innerHTML='<form><h2>'+e(title)+'</h2>'+fields+'<div class="actions"><button type="submit" class="primary">'+e(submit)+'</button><button type="button" id="closeDialog">Aizvērt</button></div><p id="formError" class="warn" role="alert"></p></form>';
  $('#closeDialog').onclick=()=>d.close();
