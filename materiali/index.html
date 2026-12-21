@@ -8,6 +8,7 @@
 .public-view>header{display:none}.public-view .guest-card h1{font-size:clamp(1.65rem,5vw,2.1rem);margin:0 0 12px}.compact-login summary{cursor:pointer;font-weight:650}.compact-login form{padding-top:12px}.button-link{display:inline-flex;align-items:center;text-decoration:none;min-height:43px;padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-weight:650}.button-link:not([href]){display:none}#print-preview{width:min(720px,94vw)}#print-preview>p{margin-top:12px}.print-actions{position:sticky;top:0;background:white;z-index:1;padding-bottom:8px}.print-actions form{margin:0}
 .guest-types{margin:0 0 12px;border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}.guest-types legend{font-weight:700}.guest-type-row{display:flex;gap:8px;align-items:end;margin-bottom:8px}.guest-type-row label{flex:1}.guest-size-row{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}.guest-size-row .row{margin-bottom:0}.guest-material-block+.guest-material-block{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
 .stock-length{flex:1;min-width:0}.stock-length summary{cursor:pointer;overflow-wrap:anywhere}.stock-length>.line{margin:6px 0 0 10px}
+.stock-archive{margin-top:1rem}.stock-archive summary{cursor:pointer;color:var(--muted)}.stock-archive .line strong{overflow-wrap:anywhere;min-width:0}
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
 <main id="auth-screen"><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
@@ -98,8 +99,7 @@ async function readState(){
  const result=await request(base+ownerQuery()+'&select=revision,payload');
  if(result.length!==1)throw Error('Šim kontam nav piešķirta materiālu uzskaites pieeja.');
  state=result[0].payload;revision=result[0].revision;
- if(stockMat&&!mat(stockMat))stockMat=null;
- if(!mat(planMat))planMat=state.materials[0]?.id;
+ syncMaterialSelection();
  plan=null;
 }
 async function commit(operation){
@@ -137,9 +137,20 @@ $('#login').addEventListener('submit',async ev=>{
 });
 $('#signout').onclick=()=>signOut();
 $('#refresh').onclick=async()=>{try{remember();await readState();render();note('Ielādēti jaunākie atlikumi.')}catch(err){if(err.status===401)signOut('Sesija beigusies. Pieslēdzies vēlreiz.');else note(err.message)}};
-function opts(sel){return state.materials.map(m=>'<option value="'+e(m.id)+'"'+(sel===m.id?' selected':'')+'>'+e(m.name)+'</option>').join('')}
+function opts(sel){return activeMaterials().map(m=>'<option value="'+e(m.id)+'"'+(sel===m.id?' selected':'')+'>'+e(m.name)+'</option>').join('')}
 function mat(id){return state.materials.find(m=>m.id===id)}
-function stat(){const a=state.stock.filter(b=>!b.reserved);const pairs=[[f(a.length),'Pieejami gabali'],[f(a.reduce((n,b)=>n+b.len,0)/1000)+' m','Kopgarums (visi veidi)'],[f(state.orders.filter(o=>o.status==='reserved').length),'Atvērti pasūtījumi']];$('#metrics').innerHTML=pairs.map(([v,t])=>'<div class="metric"><strong>'+v+'</strong><small>'+t+'</small></div>').join('');}
+function activeMaterials(s=state){return s.materials.filter(m=>!m.archived)}
+function syncMaterialSelection(){
+ if(stockMat&&!activeMaterials().some(m=>m.id===stockMat))stockMat=null;
+ if(!activeMaterials().some(m=>m.id===planMat))planMat=activeMaterials()[0]?.id;
+}
+function setMaterialArchived(s,id,archived){
+ const m=s.materials.find(m=>m.id===id);
+ if(!m)throw Error('Materiāla veids vairs nav atrodams.');
+ if(archived&&(s.stock.some(b=>b.material===id&&b.reserved)||s.orders.some(o=>o.material===id&&o.status==='reserved')))throw Error('Vispirms pabeidz vai atcel šī materiāla atvērtos pasūtījumus.');
+ if(archived)m.archived=true;else delete m.archived;
+}
+function stat(){const active=new Set(activeMaterials().map(m=>m.id));const a=state.stock.filter(b=>!b.reserved&&active.has(b.material));const pairs=[[f(a.length),'Pieejami gabali'],[f(a.reduce((n,b)=>n+b.len,0)/1000)+' m','Kopgarums (visi veidi)'],[f(state.orders.filter(o=>o.status==='reserved').length),'Atvērti pasūtījumi']];$('#metrics').innerHTML=pairs.map(([v,t])=>'<div class="metric"><strong>'+v+'</strong><small>'+t+'</small></div>').join('');}
 function matField(id,sel){return '<label>Materiāla veids<select id="'+id+'">'+opts(sel)+'</select></label>'}
 const stockKind=b=>b.kind==='offcut'?'offcut':'bar';
 function stockGroups(units){
@@ -157,7 +168,7 @@ function stockQuantity(value,minimum){
  return n;
 }
 function addStockPieces(s,material,len,kind,qty){
- if(!s.materials.some(m=>m.id===material)||!Number.isFinite(len)||len<1||len>100000||!['bar','offcut'].includes(kind))throw Error('Pārbaudi materiāla veidu un garumu.');
+ if(!activeMaterials(s).some(m=>m.id===material)||!Number.isFinite(len)||len<1||len>100000||!['bar','offcut'].includes(kind))throw Error('Pārbaudi materiāla veidu un garumu.');
  for(let i=0;i<qty;i++)s.stock.push({id:'M-'+nextId(s),material,len,kind});
 }
 function matchingStock(s,sample){
@@ -179,12 +190,14 @@ function renderStock(){
   return '<div class="line"><details class="stock-length"><summary><strong>'+f(xs[0].len)+' mm</strong> · '+f(available.length)+' gab. pieejami'+(reserved?' · '+f(reserved)+' rezervēti':'')+'</summary>'+xs.map(itemRow).join('')+'</details><div class="actions"><button type="button" data-act="edit-stock-count" data-id="'+e(xs[0].id)+'">Labot skaitu</button></div></div>';
  }).join('');
  const group=(title,units)=>'<section class="stock-group"><h3>'+title+' <span class="chip">'+f(units.length)+'</span></h3>'+(units.length?availableGroup(units):'<p class="muted">Nav neviena gabala.</p>')+'</section>';
- const listing=state.materials.map(m=>{
+ const listing=activeMaterials().map(m=>{
   const selected=m.id===stockMat;
   const items=state.stock.filter(b=>b.material===m.id).sort((a,b)=>Number(!!a.reserved)-Number(!!b.reserved)||b.len-a.len);
-  return '<div class="material-entry"><button class="material-toggle" type="button" aria-expanded="'+selected+'" aria-controls="stock-'+e(m.id)+'" data-act="toggle-material" data-id="'+e(m.id)+'"><span>'+e(m.name)+'</span><span class="material-plus" aria-hidden="true">'+(selected?'−':'+')+'</span></button><div class="material-content" id="stock-'+e(m.id)+'"'+(selected?'':' hidden')+'>'+(selected?'<div class="actions"><button class="primary" data-act="add-stock">Pievienot gabalus</button></div>'+group('Pilnie gabali',items.filter(x=>x.kind!=='offcut'))+group('Atgriezumi',items.filter(x=>x.kind==='offcut')):'')+'</div></div>';
+  return '<div class="material-entry"><button class="material-toggle" type="button" aria-expanded="'+selected+'" aria-controls="stock-'+e(m.id)+'" data-act="toggle-material" data-id="'+e(m.id)+'"><span>'+e(m.name)+'</span><span class="material-plus" aria-hidden="true">'+(selected?'−':'+')+'</span></button><div class="material-content" id="stock-'+e(m.id)+'"'+(selected?'':' hidden')+'>'+(selected?'<div class="actions"><button class="primary" data-act="add-stock">Pievienot gabalus</button><button type="button" class="danger" data-act="archive-material" data-id="'+e(m.id)+'">Izņemt veidu</button></div>'+group('Pilnie gabali',items.filter(x=>x.kind!=='offcut'))+group('Atgriezumi',items.filter(x=>x.kind==='offcut')):'')+'</div></div>';
  }).join('');
- return '<div class="card materials-card"><div class="materials-head"><h2>Materiālu veidi</h2><button class="primary" data-act="add-material">Jauns materiāla veids</button></div><div class="materials-list">'+(listing||'<p class="muted">Vēl nav materiālu veidu.</p>')+'</div></div>';
+ const archived=state.materials.filter(m=>m.archived);
+ const archiveList=archived.length?'<details class="stock-archive"><summary>Arhivētie materiālu veidi ('+f(archived.length)+')</summary>'+archived.map(m=>'<div class="line"><strong>'+e(m.name)+'</strong><button type="button" data-act="restore-material" data-id="'+e(m.id)+'">Atjaunot</button></div>').join('')+'</details>':'';
+ return '<div class="card materials-card"><div class="materials-head"><h2>Materiālu veidi</h2><button class="primary" data-act="add-material">Jauns materiāla veids</button></div><div class="materials-list">'+(listing||'<p class="muted">Nav aktīvu materiālu veidu.</p>')+'</div>'+archiveList+'</div>';
 }
 const countParts=items=>{const m=new Map();items.forEach(n=>m.set(n,(m.get(n)||0)+1));return [...m].map(([n,k])=>f(k)+' × '+f(n)+' mm').join(', ')};
 function detail(p){
@@ -196,6 +209,7 @@ function detail(p){
  p.bars.map((b,i)=>'<div class="planbar"><strong>'+e(b.id)+' · '+f(b.len)+' mm</strong> <small>'+ (b.kind==='offcut'?'Atgriezums':'Stienis')+'</small><div class="bar" aria-hidden="true">'+b.cuts.map(c=>'<span style="width:'+100*c.len/b.len+'%"></span>'+(c.loss?'<span class="cut" style="width:'+100*c.loss/b.len+'%"></span>':'')).join('')+'</div><p>Griešanas secība: '+b.cuts.map(c=>f(c.len)).join(' + ')+' mm</p><p><small>Griezumā '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm · Plānotais atlikums '+f(b.rest)+' mm'+(p.actual?' · Faktiskais '+f(p.actual[i])+' mm':'')+'</small></p></div>').join('');
 }
 function renderPlan(){
+ if(!activeMaterials().length)return '<div class="card"><h2>Garināšanas plāns</h2><p class="muted">Vispirms materiālu uzskaitē pievieno vai atjauno materiāla veidu.</p></div>';
  return '<form id="planForm" class="card"><h2>Garināšanas plāns</h2><p class="muted">Pievieno detaļas. Aprēķins nemaina noliktavu.</p><div class="grid">'+matField('planMat',planMat)+'<label>Zāģējuma platums, mm<input name="kerf" type="number" inputmode="decimal" min="0" max="30" step="0.1" required value="'+e(kerf)+'"></label></div>'+
  rows.map((r,i)=>'<div class="row"><label>Garums, mm<input name="len" type="number" inputmode="decimal" min="1" max="100000" step="0.1" required value="'+e(r.len)+'"></label><label>Daudzums<input name="qty" type="number" inputmode="numeric" min="1" max="500" step="1" required value="'+e(r.qty)+'"></label><button type="button" aria-label="Noņemt detaļu rindu '+(i+1)+'" data-act="remove-row" data-id="'+i+'"'+(rows.length===1?' disabled':'')+'>Noņemt</button></div>').join('')+
  '<div class="actions"><button type="button" data-act="add-row">Pievienot rindu</button><button class="primary" type="submit">Aprēķināt plānu</button></div></form>'+(plan?'<div class="card" id="plan-results"><h2>Griešanas shēma</h2>'+detail(plan)+'<div class="actions"><button data-act="print-plan">Drukāt griešanas sarakstu</button><button class="primary" data-act="order"'+(plan.missing.length?' disabled':'')+'>Izveidot pasūtījumu</button></div></div>':'');
@@ -340,9 +354,20 @@ $('#screen').addEventListener('click',ev=>{
  if(act==='toggle-material'){stockMat=stockMat===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-material]')].find(x=>x.dataset.id===id)?.focus();return}
  if(act==='add-row'||act==='remove-row'){remember();plan=null;if(act==='add-row')rows.push({len:'',qty:'1'});else rows.splice(Number(id),1);render();return}
  if(act==='add-material')show('Jauns materiāla veids','<label>Nosaukums un izmērs<input name="name" maxlength="100" required placeholder="Piemēram, profils 40 × 20 × 2 mm"></label>',async fd=>{
-  const name=String(fd.get('name')).trim();if(!name||state.materials.some(m=>m.name.toLowerCase()===name.toLowerCase()))throw Error('Ievadi jaunu materiāla nosaukumu.');
+  const name=String(fd.get('name')).trim();const existing=state.materials.find(m=>m.name.toLowerCase()===name.toLowerCase());if(existing?.archived)throw Error('Šis veids jau ir arhīvā. Atjauno to saraksta apakšā.');if(!name||existing)throw Error('Ievadi jaunu materiāla nosaukumu.');
   stockMat=await commit(s=>{const id='T-'+nextId(s);s.materials.push({id,name});return id});plan=null;return 'Materiāla veids pievienots.';
  });
+ if(act==='archive-material'||act==='restore-material'){
+  const m=mat(id);if(!m)return;
+  const archive=act==='archive-material';
+  const count=state.stock.filter(b=>b.material===id).length;
+  const fields=archive?'<p>'+e(m.name)+' vairs nebūs aktīvajā sarakstā vai jaunajos griešanas plānos. '+(count?'Esošie gabali ('+f(count)+') un ':'')+'pasūtījumu vēsture saglabāsies. Veidu jebkurā brīdī vari atjaunot.</p>':'<p>Materiāla veids un tā gabali atkal būs pieejami uzskaitē un griešanas plānos.</p>';
+  show(archive?'Izņemt materiāla veidu?':'Atjaunot '+m.name+'?',fields,async()=>{
+   await commit(s=>setMaterialArchived(s,id,archive));syncMaterialSelection();if(!archive)stockMat=id;plan=null;
+   return archive?'Materiāla veids arhivēts.':'Materiāla veids atjaunots.';
+  },archive?'Izņemt veidu':'Atjaunot');
+  return;
+ }
  if(act==='add-stock'||act==='edit-stock'){
   const item=state.stock.find(x=>x.id===id);
   const material=stockMat;
