@@ -205,7 +205,43 @@ function planPdf(p,title){
   for(const w of words){const next=ln?ln+' '+w:w;if(ln&&ctx.measureText(next).width>519){lines.push(ln);ln=w}else ln=next}if(ln)lines.push(ln);
   for(const l of lines){if(y>780)open();ctx.font=font;ctx.fillStyle='#172924';ctx.fillText(l,38,y,519);y+=size+6}
  }
+ function diagram(b){
+  const x=38,w=519,h=26,top=y+3,k=w/b.len,used=b.cuts.reduce((n,c)=>n+c.len+c.loss,0);
+  const rest=Math.max(0,b.rest),restStart=x+Math.min(w,used*k);
+  ctx.lineWidth=.85;
+  let left=x,marks=[];
+  for(const [i,c] of b.cuts.entries()){
+   const width=c.len*k,right=left+width,label=f(c.len)+' mm';
+   ctx.fillStyle=i%2?'#a8c8b3':'#d0e4d7';ctx.fillRect(left,top,width,h);
+   ctx.font='bold 10px sans-serif';ctx.fillStyle='#172924';ctx.textAlign='center';
+   if(ctx.measureText(label).width+8<=width)ctx.fillText(label,left+width/2,top+17);
+   else if(ctx.measureText(String(i+1)).width+6<=width)ctx.fillText(String(i+1),left+width/2,top+17);
+   ctx.textAlign='left';
+   ctx.beginPath();ctx.moveTo(right,top);ctx.lineTo(right,top+h);ctx.strokeStyle='#65796b';ctx.stroke();
+   if(c.loss>0){
+    const gap=c.loss*k;ctx.fillStyle='#603515';ctx.fillRect(right,top,gap,h);marks.push(right+gap/2);
+   }
+   left=right+c.loss*k;
+  }
+  if(rest>0.0001){
+   const rw=x+w-restStart;
+   ctx.fillStyle='#f7f8f6';ctx.fillRect(restStart,top,rw,h);
+   ctx.save();ctx.beginPath();ctx.rect(restStart,top,rw,h);ctx.clip();ctx.beginPath();
+   for(let j=restStart-h;j<x+w;j+=7){ctx.moveTo(j,top+h);ctx.lineTo(j+h,top)}
+   ctx.strokeStyle='#b9c3bc';ctx.stroke();ctx.restore();
+   const label='Atlikums '+f(rest)+' mm';ctx.font='bold 10px sans-serif';
+   if(ctx.measureText(label).width+12<=rw){
+    const width=ctx.measureText(label).width;ctx.fillStyle='#fff';ctx.fillRect(restStart+(rw-width)/2-3,top+7,width+6,13);
+    ctx.fillStyle='#263830';ctx.fillText(label,restStart+(rw-width)/2,top+17);
+   }
+  }
+  ctx.strokeStyle='#4b6053';ctx.strokeRect(x,top,w,h);
+  ctx.lineWidth=1.15;ctx.strokeStyle='#603515';ctx.beginPath();
+  for(const m of marks){ctx.moveTo(m,top-3);ctx.lineTo(m,top+4);ctx.moveTo(m,top+h-3);ctx.lineTo(m,top+h+3)}
+  ctx.stroke();ctx.lineWidth=.85;y=top+h+17;
+ }
  open();text(title,22,true);
+ text('Shēmā: iekrāsots = detaļa, tumša atzīme = zāģējums, svītrots = atlikums.',11);
  for(const group of p.groups??[p]){
   if(y>690)open();
   text(group.materialName+'  ·  Zāģējuma platums '+f(group.kerf)+' mm',15,true);
@@ -213,10 +249,11 @@ function planPdf(p,title){
   if(group.missing?.length)text('Nepietiek materiāla: '+countParts(group.missing),14,true);
   y+=8;
   for(const [i,b] of group.bars.entries()){
-   if(y>706){open();text(group.materialName,15,true)}
+   if(y>652){open();text(group.materialName,15,true)}
    text(b.id+'  ·  '+f(b.len)+' mm',16,true);
-   text('Griešanas secība: '+b.cuts.map(c=>f(c.len)).join(' + ')+' mm');
-   text('Zāģējuma zudums: '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm  ·  Atlikums: '+f(group.actual?group.actual[i]:b.rest)+' mm');
+   diagram(b);
+   text('Griešanas secība: '+b.cuts.map((c,j)=>(j+1)+') '+f(c.len)+' mm').join('   ·   '),12);
+   text('Zāģējuma zudums: '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm  ·  Plānotais atlikums: '+f(b.rest)+' mm'+(group.actual?'  ·  Faktiskais atlikums: '+f(group.actual[i])+' mm':''),12);
    y+=9;
   }
   if(!group.bars.length)text('No ievadītajiem gabaliem detaļas nevar izvietot.');
