@@ -9,9 +9,10 @@
 .guest-types{margin:0 0 12px;border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}.guest-types legend{font-weight:700}.guest-type-row{display:flex;gap:8px;align-items:end;margin-bottom:8px}.guest-type-row label{flex:1}.guest-size-row{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}.guest-size-row .row{margin-bottom:0}.guest-material-block+.guest-material-block{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
 .stock-length{flex:1;min-width:0}.stock-length summary{cursor:pointer;overflow-wrap:anywhere}.stock-length>.line{margin:6px 0 0 10px}
 .stock-archive{margin-top:1rem}.stock-archive summary{cursor:pointer;color:var(--muted)}.stock-archive .line strong{overflow-wrap:anywhere;min-width:0}
+.guest-brand{display:flex;justify-content:center;margin:0 0 12px}.guest-brand img{display:block;width:auto;height:clamp(56px,12vw,80px);max-width:100%;object-fit:contain}
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
-<main id="auth-screen"><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
+<main id="auth-screen"><div class="guest-brand"><img src="/img/Garazas_Studija_Logo.png" alt="Garāžas Studija" decoding="async"></div><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
 <form id="guest-form" autocomplete="off">
 <fieldset class="guest-types"><legend>Materiālu veidi</legend><div id="guest-types"></div><button type="button" id="guest-add-type">Pievienot materiāla veidu</button></fieldset>
 <div class="guest-grid">
@@ -49,7 +50,35 @@ function cuttingPlan(stock,rows,kerf){
  }
  const plans=[0,1,2,3].map(m=>run(m,needs));
  plans.sort((a,b)=>a.score.reduce((d,x,i)=>d||x-b.score[i],0));
- return plans[0];
+ const best=plans[0];
+ if(!best.missing.length||needs.length>24||stock.length>40)return best;
+ const pool=stock.map(s=>({...s,rest:s.len,cuts:[]}));
+ const failed=new Set();
+ let budget=10000;
+ function place(i){
+  if(i===needs.length)return true;
+  if(budget--<=0)return false;
+  const key=i+':'+pool.map(b=>b.rest).sort((a,b)=>a-b).join(',');
+  if(failed.has(key))return false;
+  const part=needs[i],seen=new Set();
+  const choices=pool.map(b=>({b,left:fitting(b.rest,part,kerf)})).filter(c=>c.left!==null);
+  choices.sort((a,b)=>Number(a.b.kind!=='offcut')-Number(b.b.kind!=='offcut')||a.left-b.left);
+  for(const {b,left} of choices){
+   if(budget<=0)break;
+   const before=b.rest;
+   if(seen.has(before))continue;
+   seen.add(before);
+   b.cuts.push({len:part,loss:round(before-part-left)});
+   b.rest=left;
+   if(place(i+1))return true;
+   b.cuts.pop();b.rest=before;
+  }
+  if(budget>0)failed.add(key);
+  return false;
+ }
+ if(!place(0))return best;
+ const bars=pool.filter(x=>x.cuts.length);
+ return {bars,missing:[],score:[0,0,bars.filter(b=>b.kind!=='offcut').length,bars.length,bars.reduce((sum,b)=>sum+b.cuts.reduce((x,c)=>x+c.loss,0),0)]};
 }
 function nextId(s){return String(s.next++).padStart(3,'0')}
 function sale(s,p,name){
@@ -205,7 +234,7 @@ function detail(p){
  const total=p.bars.reduce((n,b)=>n+b.cuts.length,0);
  return '<p><strong>'+e(p.materialName)+'</strong> · '+f(total)+' detaļas izvietotas · '+f(p.bars.length)+' materiāla gabali · Zāģējums '+f(p.kerf)+' mm</p>'+
  (p.rows?.length?'<p>Vajadzīgs: '+countParts(p.rows.flatMap(r=>Array(r.qty).fill(r.len)))+'</p>':'')+
- (p.missing?.length?'<p class="warn">'+(p.guest?'Nepietiek ievadītā materiāla: ':'Noliktavā nepietiek: ')+countParts(p.missing)+'</p>':'')+
+ (p.missing?.length?'<p class="warn">'+'Šajā plānā neizvietotas detaļas: '+countParts(p.missing)+'</p>':'')+
  p.bars.map((b,i)=>'<div class="planbar"><strong>'+e(b.id)+' · '+f(b.len)+' mm</strong> <small>'+ (b.kind==='offcut'?'Atgriezums':'Stienis')+'</small><div class="bar" aria-hidden="true">'+b.cuts.map(c=>'<span style="width:'+100*c.len/b.len+'%"></span>'+(c.loss?'<span class="cut" style="width:'+100*c.loss/b.len+'%"></span>':'')).join('')+'</div><p>Griešanas secība: '+b.cuts.map(c=>f(c.len)).join(' + ')+' mm</p><p><small>Griezumā '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm · Plānotais atlikums '+f(b.rest)+' mm'+(p.actual?' · Faktiskais '+f(p.actual[i])+' mm':'')+'</small></p></div>').join('');
 }
 function renderPlan(){
@@ -296,7 +325,7 @@ function planPdf(p,title){
   if(y>690)open();
   text(group.materialName+'  ·  Zāģējuma platums '+f(group.kerf)+' mm',15,true);
   if(group.rows?.length)text('Vajadzīgs: '+countParts(group.rows.flatMap(r=>Array(r.qty).fill(r.len))));
-  if(group.missing?.length)text('Nepietiek materiāla: '+countParts(group.missing),14,true);
+  if(group.missing?.length)text('Šajā plānā neizvietotas detaļas: '+countParts(group.missing),14,true);
   y+=8;
   for(const [i,b] of group.bars.entries()){
    if(y>652){open();text(group.materialName,15,true)}
