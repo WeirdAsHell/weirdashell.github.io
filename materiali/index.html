@@ -10,7 +10,6 @@
 .stock-length{flex:1;min-width:0}.stock-length summary{cursor:pointer;overflow-wrap:anywhere}.stock-length>.line{margin:6px 0 0 10px}
 .stock-archive{margin-top:1rem}.stock-archive summary{cursor:pointer;color:var(--muted)}.stock-archive .line strong{overflow-wrap:anywhere;min-width:0}
 .guest-brand{display:flex;justify-content:center;margin:0 0 12px}.guest-brand img{display:block;width:auto;height:clamp(56px,12vw,80px);max-width:100%;object-fit:contain}
-.analytics-choice{margin:8px 0 0;padding:0 6px;color:var(--muted);font-size:.82rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.analytics-choice button{font-size:.82rem;min-height:32px;padding:4px 9px}
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
 <main id="auth-screen"><div class="guest-brand"><img src="/img/Garazas_Studija_Logo.png" alt="Garāžas Studija" decoding="async"></div><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
@@ -24,7 +23,7 @@
 <div class="actions"><button type="submit" class="primary">Aprēķināt</button><button type="reset">Notīrīt</button></div>
 <p class="warn" id="guest-error" role="status"></p></form>
 <section id="guest-results" hidden aria-live="polite"></section></section>
-<details class="card compact-login" id="login-panel"><summary>Pieslēgties materiālu uzskaitei</summary><form id="login"><div class="grid"><label>E-pasts<input type="email" name="email" autocomplete="username" required></label><label>Parole<input type="password" name="password" autocomplete="current-password" required></label></div><div class="actions"><button type="submit" class="primary">Pieslēgties</button></div><p class="warn" id="auth-status" role="status"></p></form></details><div class="analytics-choice"><span id="analytics-status">Atļaut lietošanas statistiku (Google Analytics)?</span><button type="button" id="analytics-choice">Atļaut statistiku</button><button type="button" id="analytics-decline">Nē, paldies</button></div></main>
+<details class="card compact-login" id="login-panel"><summary>Pieslēgties materiālu uzskaitei</summary><form id="login"><div class="grid"><label>E-pasts<input type="email" name="email" autocomplete="username" required></label><label>Parole<input type="password" name="password" autocomplete="current-password" required></label></div><div class="actions"><button type="submit" class="primary">Pieslēgties</button></div><p class="warn" id="auth-status" role="status"></p></form></details></main>
 <main id="workspace" hidden><nav aria-label="Sadaļas"><button data-tab="stock">Materiāli</button><button data-tab="plan">Garināšana</button><button data-tab="orders">Pasūtījumi</button></nav><div class="actions" style="margin:0 0 12px"><button id="signout">Izrakstīties</button><button id="refresh">Atjaunot atlikumus</button></div><div id="metrics" class="summary"></div><section id="screen"></section><div id="notice" class="note" role="status" aria-live="polite"></div><p id="storage" class="page-foot">Izmaiņas saglabājas Supabase un ir pieejamas citās ierīcēs ar to pašu kontu. Materiālu veidi, kas sākas ar TESTA, ir piemēri.</p></main>
 <div id="print-area" class="print-only"></div><dialog id="dialog"></dialog><dialog id="print-preview" aria-labelledby="print-title"><h2 id="print-title">Garināšanas saraksts</h2><div class="actions print-actions"><button class="primary" type="button" id="share-pdf" hidden>Kopīgot PDF</button><a class="button-link" id="open-pdf" target="_blank" rel="noopener">Atvērt PDF</a><a class="button-link" id="save-pdf" download="garinasanas-saraksts.pdf">Lejupielādēt PDF</a><button type="button" id="native-print">Drukāt</button><form method="dialog"><button>Aizvērt</button></form></div><p class="muted">Ja drukas logs neatveras, atver PDF vai kopīgo to un izvēlies drukāšanu.</p><div id="print-preview-body"></div><p class="warn" id="pdf-warning" role="status"></p></dialog>
 <script id="core">
@@ -116,44 +115,6 @@ const SUPABASE_URL = "https://vxrzoywvqwoboqdtmysf.supabase.co";
 const PUBLIC_KEY = "sb_publishable_8eYF4KCdxuSBouV_jMn-0w__mq_P4bY";
 let session=null,state=null,revision=null;
 let tab='stock',stockMat=null,planMat=null,kerf='3',rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}],plan=null;
-// Analytics: guest usage only, with an explicit optional consent.
-const analyticsId='G-K3JR9NY3K4', analyticsKey='gs_materiali_analytics';
-let analyticsAllowed=false,analyticsLoaded=false,analyticsLocked=false;
-window['ga-disable-'+analyticsId]=true;
-function analyticsCommand(){(window.dataLayer=window.dataLayer||[]).push(arguments)}
-const analyticsPage=()=>location.origin+'/materiali/';
-function guestEvent(name){
- if(!analyticsAllowed||analyticsLocked||!analyticsLoaded||session||$('#auth-screen').hidden||$('#login-panel').open)return;
- analyticsCommand('event',name,{send_to:analyticsId,page_location:analyticsPage(),page_title:'Garināšanas plāns'});
-}
-function analyticsChoice(allow){
- analyticsAllowed=allow;
- try{localStorage.setItem(analyticsKey,allow?'yes':'no')}catch{}
- $('#analytics-status').textContent=allow?'Lietošanas statistika atļauta.':'Lietošanas statistika izslēgta.';
- $('#analytics-choice').textContent=allow?'Atsaukt piekrišanu':'Atļaut statistiku';
- $('#analytics-decline').hidden=true;
- if(!allow){window['ga-disable-'+analyticsId]=true;if(analyticsLoaded)analyticsCommand('consent','update',{analytics_storage:'denied'});return}
- if(analyticsLocked||session||$('#login-panel').open)return;
- window['ga-disable-'+analyticsId]=false;
- if(!analyticsLoaded){
-  analyticsLoaded=true;
-  analyticsCommand('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-  analyticsCommand('js',new Date());
-  analyticsCommand('config',analyticsId,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:analyticsPage(),page_title:'Garināšanas plāns'});
-  const tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id='+analyticsId;document.head.append(tag);
- }else analyticsCommand('consent','update',{analytics_storage:'granted'});
- guestEvent('page_view');
-}
-function lockAnalytics(){
- analyticsLocked=true;
- window['ga-disable-'+analyticsId]=true;
- if(analyticsLoaded)analyticsCommand('consent','update',{analytics_storage:'denied'});
-}
-$('#analytics-choice').onclick=()=>analyticsChoice(!analyticsAllowed);
-$('#analytics-decline').onclick=()=>analyticsChoice(false);
-$('#login-panel').addEventListener('toggle',()=>{if($('#login-panel').open)lockAnalytics()});
-$('#login').addEventListener('focusin',lockAnalytics);
-try{const preference=localStorage.getItem(analyticsKey);if(preference==='yes'||preference==='no')analyticsChoice(preference==='yes')}catch{}
 function note(msg){$('#notice').textContent=msg}
 async function request(path,options={}){
  const headers={apikey:PUBLIC_KEY, ...(session?{Authorization:'Bearer '+session.access_token}:{}),...options.headers};
@@ -195,7 +156,7 @@ function signOut(message=''){
  $('#screen').replaceChildren();$('#metrics').replaceChildren();$('#print-area').replaceChildren();note('');$('#workspace').hidden=true;$('#auth-screen').hidden=false;document.body.classList.add('public-view');$('#auth-status').textContent=message;
 }
 $('#login').addEventListener('submit',async ev=>{
- ev.preventDefault();lockAnalytics();const fd=new FormData(ev.target),b=ev.target.querySelector('button');b.disabled=true;$('#auth-status').textContent='Pieslēdzas…';
+ ev.preventDefault();const fd=new FormData(ev.target),b=ev.target.querySelector('button');b.disabled=true;$('#auth-status').textContent='Pieslēdzas…';
  let loggedIn=false;
  try{
   session=await request('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(fd.get('email')).trim(),password:String(fd.get('password'))})});
@@ -386,16 +347,14 @@ function print(p,title){
  share.hidden=true;$('#pdf-warning').textContent='';
  const markup=detail(p);$('#print-area').innerHTML='<h1>'+e(title)+'</h1>'+markup;
  $('#print-title').textContent=title;$('#print-preview-body').innerHTML=markup;
- const guestPdf=Boolean(p.groups)&&!session;
- $('#native-print').onclick=()=>{if(guestPdf)guestEvent('cutting_plan_print');window.print()};
- for(const l of links)l.onclick=()=>{if(guestPdf&&l.hasAttribute('href'))guestEvent(l.id==='save-pdf'?'cutting_plan_pdf_download':'cutting_plan_pdf_open')};
+ $('#native-print').onclick=()=>window.print();
  d.showModal();
  try{
   const blob=planPdf(p,title);pdfUrl=URL.createObjectURL(blob);for(const l of links)l.href=pdfUrl;
   if(typeof File==='function'&&navigator.share&&navigator.canShare){
    const file=new File([blob],'garinasanas-saraksts.pdf',{type:'application/pdf'});
    if(navigator.canShare({files:[file]})){
-    share.hidden=false;share.onclick=()=>navigator.share({files:[file]}).then(()=>{if(guestPdf)guestEvent('cutting_plan_pdf_share')}).catch(err=>{if(err.name!=='AbortError')$('#pdf-warning').textContent='Kopīgošana neizdevās. Izmanto PDF lejupielādi.'});
+    share.hidden=false;share.onclick=()=>navigator.share({files:[file]}).catch(err=>{if(err.name!=='AbortError')$('#pdf-warning').textContent='Kopīgošana neizdevās. Izmanto PDF lejupielādi.'});
    }
   }
  }catch(err){$('#pdf-warning').textContent='PDF neizdevās izveidot. Vari izmantot pārlūka drukāšanu.'}
@@ -564,7 +523,6 @@ gform.addEventListener('submit',ev=>{
  const width=Number($('#guest-kerf').value);
  guestPlan={groups:guestGroups(guestTypes,stockRows,parts,width)};
  const area=$('#guest-results');area.innerHTML='<h2>Griešanas shēma</h2>'+detail(guestPlan)+'<div class="actions"><button type="button" id="guest-print">Drukāt griešanas sarakstu</button></div>';area.hidden=false;
- guestEvent('cutting_plan_generated');
  $('#guest-print').onclick=()=>print(guestPlan,'Viesa griešanas saraksts');
 });
 resetGuest();
