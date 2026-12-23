@@ -29,6 +29,7 @@
 .stock-length{flex:1;min-width:0}.stock-length summary{cursor:pointer;overflow-wrap:anywhere}.stock-length>.line{margin:6px 0 0 10px}
 .stock-archive{margin-top:1rem}.stock-archive summary{cursor:pointer;color:var(--muted)}.stock-archive .line strong{overflow-wrap:anywhere;min-width:0}
 .guest-brand{display:flex;justify-content:center;margin:0 0 12px}.guest-brand img{display:block;width:auto;height:clamp(56px,12vw,80px);max-width:100%;object-fit:contain}
+.stats-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0 22px}.stats-table-wrap{overflow:auto;margin:0 0 20px}.stats-table{border-collapse:collapse;width:100%;font-size:.92rem}.stats-table th,.stats-table td{border-bottom:1px solid var(--line);padding:9px 7px;text-align:right}.stats-table th:first-child{text-align:left}.stats-table thead{background:var(--soft)}.stats-table tbody th{font-weight:500}
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
 <main id="auth-screen"><div class="guest-brand"><img src="/img/Garazas_Studija_Logo.png" alt="Garāžas Studija" decoding="async"></div><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
@@ -43,7 +44,7 @@
 <p class="warn" id="guest-error" role="status"></p></form>
 <section id="guest-results" hidden aria-live="polite"></section></section>
 <details class="card compact-login" id="login-panel"><summary>Pieslēgties materiālu uzskaitei</summary><form id="login"><div class="grid"><label>E-pasts<input type="email" name="email" autocomplete="username" required></label><label>Parole<input type="password" name="password" autocomplete="current-password" required></label></div><div class="actions"><button type="submit" class="primary">Pieslēgties</button></div><p class="warn" id="auth-status" role="status"></p></form></details></main>
-<main id="workspace" hidden><nav aria-label="Sadaļas"><button data-tab="stock">Materiāli</button><button data-tab="plan">Garināšana</button><button data-tab="orders">Pasūtījumi</button></nav><div class="actions" style="margin:0 0 12px"><button id="signout">Izrakstīties</button><button id="refresh">Atjaunot atlikumus</button></div><div id="metrics" class="summary"></div><section id="screen"></section><div id="notice" class="note" role="status" aria-live="polite"></div><p id="storage" class="page-foot">Izmaiņas saglabājas Supabase un ir pieejamas citās ierīcēs ar to pašu kontu. Materiālu veidi, kas sākas ar TESTA, ir piemēri.</p></main>
+<main id="workspace" hidden><nav aria-label="Sadaļas"><button data-tab="stock">Materiāli</button><button data-tab="plan">Garināšana</button><button data-tab="orders">Pasūtījumi</button><button data-tab="stats">Viesu statistika</button></nav><div class="actions" style="margin:0 0 12px"><button id="signout">Izrakstīties</button><button id="refresh">Atjaunot atlikumus</button></div><div id="metrics" class="summary"></div><section id="screen"></section><div id="notice" class="note" role="status" aria-live="polite"></div><p id="storage" class="page-foot">Izmaiņas saglabājas Supabase un ir pieejamas citās ierīcēs ar to pašu kontu. Materiālu veidi, kas sākas ar TESTA, ir piemēri.</p></main>
 <div id="print-area" class="print-only"></div><dialog id="dialog"></dialog><dialog id="print-preview" aria-labelledby="print-title"><h2 id="print-title">Garināšanas saraksts</h2><div class="actions print-actions"><button class="primary" type="button" id="share-pdf" hidden>Kopīgot PDF</button><a class="button-link" id="open-pdf" target="_blank" rel="noopener">Atvērt PDF</a><a class="button-link" id="save-pdf" download="garinasanas-saraksts.pdf">Lejupielādēt PDF</a><button type="button" id="native-print">Drukāt</button><form method="dialog"><button>Aizvērt</button></form></div><p class="muted">Ja drukas logs neatveras, atver PDF vai kopīgo to un izvēlies drukāšanu.</p><div id="print-preview-body"></div><p class="warn" id="pdf-warning" role="status"></p></dialog>
 <script id="core">
 const round=n=>Math.round(n*1000)/1000;
@@ -133,6 +134,54 @@ const date=x=>new Date(x).toLocaleDateString('lv-LV',{day:'numeric',month:'short
 const SUPABASE_URL = "https://vxrzoywvqwoboqdtmysf.supabase.co";
 const PUBLIC_KEY = "sb_publishable_8eYF4KCdxuSBouV_jMn-0w__mq_P4bY";
 let session=null,state=null,revision=null;
+let statsRequest=0;
+function countGuest(eventName){
+ if(session||$('#auth-screen').hidden)return;
+ // No visitor IDs, cookies, material names or sizes: only an event category.
+ fetch(SUPABASE_URL+'/rest/v1/rpc/gs_materiali_guest_count',{
+  method:'POST',headers:{apikey:PUBLIC_KEY,'Content-Type':'application/json'},
+  body:JSON.stringify({event_name:eventName}),credentials:'omit',
+  cache:'no-store',keepalive:true,referrerPolicy:'no-referrer'
+ }).catch(()=>{}); // Statistics must not interfere with calculation or PDF.
+}
+const statsDayFormat=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'});
+const statsMonthFormat=new Intl.DateTimeFormat('lv-LV',{timeZone:'UTC',month:'long',year:'numeric'});
+function statsTable(items,period,type){
+ const format=type==='day'?statsDayFormat:statsMonthFormat;
+ return '<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">'+e(period)+'</th><th scope="col">Aprēķini</th><th scope="col">PDF lejupielādes</th></tr></thead><tbody>'+
+ items.map(r=>'<tr><th scope="row">'+e(format.format(new Date((type==='day'?r.day:r.month+'-01')+'T00:00:00Z')))+'</th><td>'+f(r.calculations)+'</td><td>'+f(r.pdf_downloads)+'</td></tr>').join('')+'</tbody></table></div>';
+}
+async function loadGuestStats(){
+ const requestId=++statsRequest,owner=session;
+ const root=$('#guest-stats-body');
+ if(!root||!owner)return;
+ root.textContent='Ielādē statistiku…';
+ try{
+  const data=await request('/rest/v1/rpc/gs_materiali_guest_summary',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(requestId!==statsRequest||owner!==session||tab!=='stats'||root!==$('#guest-stats-body'))return;
+  const dayRows=new Map(data.days.map(r=>[r.day,r]));
+  const day=new Date(data.today+'T00:00:00Z'),days=[];
+  for(let i=0;i<30;i++){
+   const key=day.toISOString().slice(0,10);
+   days.push(dayRows.get(key)??{day:key,calculations:0,pdf_downloads:0});
+   day.setUTCDate(day.getUTCDate()-1);
+  }
+  const monthRows=new Map(data.months.map(r=>[r.month,r]));
+  const month=new Date(data.today.slice(0,7)+'-01T00:00:00Z'),months=[];
+  for(let i=0;i<12;i++){
+   const key=month.toISOString().slice(0,7);
+   months.push(monthRows.get(key)??{month:key,calculations:0,pdf_downloads:0});
+   month.setUTCMonth(month.getUTCMonth()-1);
+  }
+  const cards=[[data.calculations,'Aprēķini kopā'],[data.pdf_downloads,'PDF lejupielādes kopā'],[days[0].calculations,'Aprēķini šodien'],[months[0].calculations,'Aprēķini šomēnes']];
+  root.innerHTML='<div class="stats-metrics">'+cards.map(([v,t])=>'<div class="metric"><strong>'+f(v)+'</strong><small>'+e(t)+'</small></div>').join('')+'</div><h3>Pa dienām · pēdējās 30 dienas</h3>'+statsTable(days,'Datums','day')+'<h3>Pa mēnešiem · pēdējie 12 mēneši</h3>'+statsTable(months,'Mēnesis','month');
+ }catch(err){
+  if(requestId===statsRequest&&owner===session&&tab==='stats'&&root===$('#guest-stats-body'))root.textContent='Statistiku neizdevās ielādēt. Pamēģini atjaunot.';
+ }
+}
+function renderGuestStats(){
+ return '<section class="card"><div class="materials-head"><h2>Viesu statistika</h2><button type="button" data-act="refresh-guest-stats">Atjaunot statistiku</button></div><p class="muted">Tikai viesu veiksmīgi izveidoto plānu un PDF lejupielādes pogas nospiešanas reižu skaits. Uzskaites dienas pēc Latvijas laika. Automātiski pieprasījumi un atkārtoti aprēķini var palielināt skaitu.</p><div id="guest-stats-body" aria-live="polite"></div></section>';
+}
 let tab='stock',stockMat=null,planMat=null,kerf='3',rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}],plan=null;
 function note(msg){$('#notice').textContent=msg}
 async function request(path,options={}){
@@ -266,7 +315,7 @@ function renderOrders(){
  const names={reserved:'Rezervēts',complete:'Pabeigts',cancelled:'Atcelts'};
  return '<div class="card"><h2>Pasūtījumi</h2><p class="muted">Rezervētie stieņi nav pieejami citiem griešanas plāniem.</p>'+(!state.orders.length?'<p>Pagaidām nav neviena pasūtījuma.</p>':'')+'</div>'+state.orders.map(o=>'<article class="card"><h3>'+e(o.name)+' <span class="chip">'+names[o.status]+'</span></h3><p class="muted">'+e(o.id)+' · '+e(date(o.date))+'</p>'+detail(o)+'<div class="actions"><button data-act="print-order" data-id="'+e(o.id)+'">Drukāt sarakstu</button>'+(o.status==='reserved'?'<button class="primary" data-act="complete" data-id="'+e(o.id)+'">Pabeigt griešanu</button><button class="danger" data-act="cancel" data-id="'+e(o.id)+'">Atcelt pasūtījumu</button>':'')+'</div></article>').join('');
 }
-function render(){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab==='stock';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():renderPlan()}
+function render(){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab==='stock'||tab==='stats';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():tab==='stats'?renderGuestStats():renderPlan();if(tab==='stats')void loadGuestStats()}
 function remember(){const form=$('#planForm');if(!form)return;planMat=$('#planMat').value;kerf=form.elements.kerf.value;rows=[...form.querySelectorAll('.row')].map(r=>({len:r.querySelector('[name=len]').value,qty:r.querySelector('[name=qty]').value}))}
 function clearPlan(){plan=null;$('#plan-results')?.remove()}
 let pdfUrl=null;
@@ -363,6 +412,7 @@ function print(p,title){
  const d=$('#print-preview'),share=$('#share-pdf'),links=[$('#open-pdf'),$('#save-pdf')];
  if(pdfUrl) URL.revokeObjectURL(pdfUrl);pdfUrl=null;
  for(const l of links)l.removeAttribute('href');
+ $('#save-pdf').onclick=null;
  share.hidden=true;$('#pdf-warning').textContent='';
  const markup=detail(p);$('#print-area').innerHTML='<h1>'+e(title)+'</h1>'+markup;
  $('#print-title').textContent=title;$('#print-preview-body').innerHTML=markup;
@@ -370,6 +420,7 @@ function print(p,title){
  d.showModal();
  try{
   const blob=planPdf(p,title);pdfUrl=URL.createObjectURL(blob);for(const l of links)l.href=pdfUrl;
+  if(p.groups&&p.groups.every(g=>g.guest))$('#save-pdf').onclick=()=>countGuest('pdf_download');
   if(typeof File==='function'&&navigator.share&&navigator.canShare){
    const file=new File([blob],'garinasanas-saraksts.pdf',{type:'application/pdf'});
    if(navigator.canShare({files:[file]})){
@@ -399,6 +450,7 @@ $('#screen').addEventListener('submit',ev=>{
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;remember();tab=b.dataset.tab;render();note('')});
 $('#screen').addEventListener('click',ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;const {act,id}=b.dataset;
+ if(act==='refresh-guest-stats'){void loadGuestStats();return}
  if(act==='toggle-material'){stockMat=stockMat===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-material]')].find(x=>x.dataset.id===id)?.focus();return}
  if(act==='add-row'||act==='remove-row'){remember();plan=null;if(act==='add-row')rows.push({len:'',qty:'1'});else rows.splice(Number(id),1);render();return}
  if(act==='add-material')show('Jauns materiāla veids','<label>Nosaukums un izmērs<input name="name" maxlength="100" required placeholder="Piemēram, profils 40 × 20 × 2 mm"></label>',async fd=>{
@@ -542,6 +594,7 @@ gform.addEventListener('submit',ev=>{
  const width=Number($('#guest-kerf').value);
  guestPlan={groups:guestGroups(guestTypes,stockRows,parts,width)};
  const area=$('#guest-results');area.innerHTML='<h2>Griešanas shēma</h2>'+detail(guestPlan)+'<div class="actions"><button type="button" id="guest-print">Drukāt griešanas sarakstu</button></div>';area.hidden=false;
+ countGuest('calculation');
  $('#guest-print').onclick=()=>print(guestPlan,'Viesa griešanas saraksts');
 });
 resetGuest();
