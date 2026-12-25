@@ -30,6 +30,7 @@
 .stock-archive{margin-top:1rem}.stock-archive summary{cursor:pointer;color:var(--muted)}.stock-archive .line strong{overflow-wrap:anywhere;min-width:0}
 .guest-brand{display:flex;justify-content:center;margin:0 0 12px}.guest-brand img{display:block;width:auto;height:clamp(56px,12vw,80px);max-width:100%;object-fit:contain}
 .stats-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0 22px}.stats-table-wrap{overflow:auto;margin:0 0 20px}.stats-table{border-collapse:collapse;width:100%;font-size:.92rem}.stats-table th,.stats-table td{border-bottom:1px solid var(--line);padding:9px 7px;text-align:right}.stats-table th:first-child{text-align:left}.stats-table thead{background:var(--soft)}.stats-table tbody th{font-weight:500}
+.order-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);font-weight:500}.order-summary{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.order-summary .chip{margin:0}.order-entry .material-content{padding-top:12px}.order-entry .order-summary>strong{font-size:1rem}.order-list .material-toggle{padding:10px 6px}.edit-preview{margin-top:12px;max-height:42vh;overflow:auto;border-top:1px solid var(--line);padding-top:12px}.edit-preview:empty{display:none}.edit-fields .row{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr) auto}.order-edit-dialog{width:min(680px,94vw)}
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
 <main id="auth-screen"><div class="guest-brand"><img src="/img/Garazas_Studija_Logo.png" alt="Garāžas Studija" decoding="async"></div><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
@@ -112,6 +113,41 @@ function sale(s,p,name){
  const order={id,name,material:p.material,materialName:p.materialName,kerf:p.kerf,bars:p.bars,rows:p.rows,status:'reserved',date:new Date().toISOString()};
  s.orders.unshift(order);return order;
 }
+function editableOrder(s,id){
+ const o=s.orders.find(x=>x.id===id);
+ if(!o||o.status!=='reserved')throw Error('Var mainīt tikai nepabeigta pasūtījuma griešanas plānu.');
+ const material=s.materials.find(m=>m.id===o.material);
+ if(!material||material.archived)throw Error('Pasūtījuma materiāls nav aktīvs.');
+ const reserved=s.stock.filter(b=>b.reserved===id);
+ if(reserved.length!==o.bars.length||o.bars.some(b=>!reserved.some(x=>x.id===b.id&&x.len===b.len&&x.material===o.material)))throw Error('Rezervētie materiāli neatbilst pasūtījumam. Atjauno atlikumus.');
+ return o;
+}
+function makeOrderEditPlan(s,id,material,rows,kerf){
+ const o=editableOrder(s,id),m=s.materials.find(x=>x.id===material&&!x.archived);
+ if(!m||!Number.isFinite(kerf)||kerf<0||kerf>30||!rows.length||rows.some(r=>!Number.isFinite(r.len)||r.len<1||r.len>100000||!Number.isInteger(r.qty)||r.qty<1||r.qty>500)||rows.reduce((n,r)=>n+r.qty,0)>500)throw Error('Pārbaudi materiālu, detaļu izmērus, daudzumu un zāģējuma platumu (līdz 500 detaļām).');
+ if(material===o.material&&kerf===o.kerf&&JSON.stringify(rows)===JSON.stringify(o.rows))return {...o,missing:[]};
+ const pool=s.stock.filter(b=>b.material===material&&(!b.reserved||b.reserved===id));
+ return {...cuttingPlan(pool,rows,kerf),material,materialName:m.name,rows,kerf};
+}
+function renameOrder(s,id,name){
+ const o=s.orders.find(x=>x.id===id);
+ if(!o)throw Error('Pasūtījums vairs nav atrodams.');
+ if(!name||name.length>100)throw Error('Ievadi pasūtījuma nosaukumu (līdz 100 rakstzīmēm).');
+ o.name=name;o.updatedAt=new Date().toISOString();return o;
+}
+function applyOrderEdit(s,id,p,name){
+ const o=editableOrder(s,id);
+ if(!name||name.length>100)throw Error('Ievadi pasūtījuma nosaukumu (līdz 100 rakstzīmēm).');
+ const fresh=makeOrderEditPlan(s,id,p.material,p.rows,p.kerf);
+ const fingerprint=q=>JSON.stringify([q.material,q.kerf,q.rows,q.bars.map(b=>[b.id,b.len,b.cuts,b.rest]),q.missing]);
+ if(fresh.missing.length||!fresh.bars.length)throw Error('Šim pasūtījumam nepietiek materiālu. Vecā rezervācija saglabāta.');
+ if(fingerprint(fresh)!==fingerprint(p))throw Error('Iespējamais griešanas plāns ir mainījies. Aprēķini to vēlreiz.');
+ const ids=new Set(fresh.bars.map(b=>b.id));
+ for(const b of s.stock){if(b.reserved===id&&!ids.has(b.id))delete b.reserved;if(ids.has(b.id))b.reserved=id;}
+ // Keep the original order ID, date and history. Only uncut reservations are replaced.
+ Object.assign(o,{name,material:fresh.material,materialName:fresh.materialName,rows:fresh.rows,kerf:fresh.kerf,bars:fresh.bars.map(b=>{const x={...b};delete x.reserved;return x}),updatedAt:new Date().toISOString()});
+ return o;
+}
 function closeOrder(s,id,actual=null){
  const order=s.orders.find(o=>o.id===id);
  if(!order||order.status!=='reserved')throw Error('Pasūtījums jau apstrādāts.');
@@ -182,7 +218,7 @@ async function loadGuestStats(){
 function renderGuestStats(){
  return '<section class="card"><div class="materials-head"><h2>Viesu statistika</h2><button type="button" data-act="refresh-guest-stats">Atjaunot statistiku</button></div><p class="muted">Tikai viesu veiksmīgi izveidoto plānu un PDF lejupielādes pogas nospiešanas reižu skaits. Uzskaites dienas pēc Latvijas laika. Automātiski pieprasījumi un atkārtoti aprēķini var palielināt skaitu.</p><div id="guest-stats-body" aria-live="polite"></div></section>';
 }
-let tab='stock',stockMat=null,planMat=null,kerf='3',rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}],plan=null;
+let tab='stock',stockMat=null,orderSelected=null,planMat=null,kerf='3',rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}],plan=null;
 function note(msg){$('#notice').textContent=msg}
 async function request(path,options={}){
  const headers={apikey:PUBLIC_KEY, ...(session?{Authorization:'Bearer '+session.access_token}:{}),...options.headers};
@@ -195,7 +231,7 @@ const ownerQuery=()=>'?owner_id=eq.'+encodeURIComponent(session.user.id);
 async function readState(){
  const result=await request(base+ownerQuery()+'&select=revision,payload');
  if(result.length!==1)throw Error('Šim kontam nav piešķirta materiālu uzskaites pieeja.');
- state=result[0].payload;revision=result[0].revision;
+ state=result[0].payload;revision=result[0].revision;if(orderSelected&&!state.orders.some(o=>o.id===orderSelected))orderSelected=null;
  syncMaterialSelection();
  plan=null;
 }
@@ -219,7 +255,7 @@ async function commit(operation){
  state=saved[0].payload;revision=saved[0].revision;return result;
 }
 function signOut(message=''){
- session=null;state=null;revision=null;plan=null;tab='stock';stockMat=null;planMat=null;kerf='3';rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}];
+ session=null;state=null;revision=null;plan=null;tab='stock';stockMat=null;orderSelected=null;planMat=null;kerf='3';rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}];
  if($('#dialog').open)$('#dialog').close();
  $('#screen').replaceChildren();$('#metrics').replaceChildren();$('#print-area').replaceChildren();note('');$('#workspace').hidden=true;$('#auth-screen').hidden=false;document.body.classList.add('public-view');$('#auth-status').textContent=message;
 }
@@ -313,7 +349,12 @@ function renderPlan(){
 }
 function renderOrders(){
  const names={reserved:'Rezervēts',complete:'Pabeigts',cancelled:'Atcelts'};
- return '<div class="card"><h2>Pasūtījumi</h2><p class="muted">Rezervētie stieņi nav pieejami citiem griešanas plāniem.</p>'+(!state.orders.length?'<p>Pagaidām nav neviena pasūtījuma.</p>':'')+'</div>'+state.orders.map(o=>'<article class="card"><h3>'+e(o.name)+' <span class="chip">'+names[o.status]+'</span></h3><p class="muted">'+e(o.id)+' · '+e(date(o.date))+'</p>'+detail(o)+'<div class="actions"><button data-act="print-order" data-id="'+e(o.id)+'">Drukāt sarakstu</button>'+(o.status==='reserved'?'<button class="primary" data-act="complete" data-id="'+e(o.id)+'">Pabeigt griešanu</button><button class="danger" data-act="cancel" data-id="'+e(o.id)+'">Atcelt pasūtījumu</button>':'')+'</div></article>').join('');
+ const listing=state.orders.map(o=>{
+  const selected=o.id===orderSelected;
+  const total=o.rows?.reduce((n,r)=>n+r.qty,0)??o.bars.reduce((n,b)=>n+b.cuts.length,0);
+  return '<div class="material-entry order-entry"><button class="material-toggle" type="button" aria-expanded="'+selected+'" aria-controls="order-'+e(o.id)+'" data-act="toggle-order" data-id="'+e(o.id)+'"><span class="order-summary"><strong>'+e(o.name)+'</strong><span class="order-meta">'+e(o.id)+' · '+e(date(o.date))+' · '+e(o.materialName)+' · '+f(total)+' detaļas <span class="chip">'+e(names[o.status]||o.status)+'</span></span></span><span class="material-plus" aria-hidden="true">'+(selected?'−':'+')+'</span></button><div class="material-content" id="order-'+e(o.id)+'"'+(selected?'':' hidden')+'>'+(selected?detail(o)+'<div class="actions"><button data-act="print-order" data-id="'+e(o.id)+'">Drukāt sarakstu</button><button data-act="edit-order" data-id="'+e(o.id)+'">'+(o.status==='reserved'?'Rediģēt pasūtījumu':'Labot nosaukumu')+'</button>'+(o.status==='reserved'?'<button class="primary" data-act="complete" data-id="'+e(o.id)+'">Pabeigt griešanu</button><button class="danger" data-act="cancel" data-id="'+e(o.id)+'">Atcelt pasūtījumu</button>':'')+'</div>':'')+'</div></div>';
+ }).join('');
+ return '<div class="card order-list"><h2>Pasūtījumi</h2><p class="muted">Izvēlies pasūtījumu, lai apskatītu griešanas plānu un darbības. Rezervētie materiāli nav pieejami citiem pasūtījumiem.</p>'+(listing||'<p>Pagaidām nav neviena pasūtījuma.</p>')+'</div>';
 }
 function render(){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab==='stock'||tab==='stats';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():tab==='stats'?renderGuestStats():renderPlan();if(tab==='stats')void loadGuestStats()}
 function remember(){const form=$('#planForm');if(!form)return;planMat=$('#planMat').value;kerf=form.elements.kerf.value;rows=[...form.querySelectorAll('.row')].map(r=>({len:r.querySelector('[name=len]').value,qty:r.querySelector('[name=qty]').value}))}
@@ -431,13 +472,53 @@ function print(p,title){
 }
 function show(title,fields,save,submit='Saglabāt'){
  const d=$('#dialog');d.innerHTML='<form><h2>'+e(title)+'</h2>'+fields+'<div class="actions"><button type="submit" class="primary">'+e(submit)+'</button><button type="button" id="closeDialog">Aizvērt</button></div><p id="formError" class="warn" role="alert"></p></form>';
- $('#closeDialog').onclick=()=>d.close();
+ d.classList.remove('order-edit-dialog');$('#closeDialog').onclick=()=>d.close();
  d.querySelector('form').onsubmit=async ev=>{
   ev.preventDefault();const submit=ev.target.querySelector('[type=submit]');const close=$('#closeDialog');submit.disabled=true;close.disabled=true;
   const lock=ev=>ev.preventDefault(); d.addEventListener('cancel',lock);
   try{const msg=await save(new FormData(ev.target));d.close();render();note(msg)}catch(err){$('#formError').textContent=err.message}finally{submit.disabled=false;close.disabled=false;d.removeEventListener('cancel',lock)}
  };
  d.showModal();
+}
+function openOrderEditor(o){
+ if(o.status!=='reserved'){
+  show('Labot '+o.id,'<label>Pasūtījuma nosaukums<input name="name" maxlength="100" required value="'+e(o.name)+'"></label><p class="muted">Pabeigtam vai atceltam pasūtījumam maināms tikai nosaukums. Griešanas un atlikumu vēsture netiks mainīta.</p>',async fd=>{await commit(s=>renameOrder(s,o.id,String(fd.get('name')).trim()));return 'Pasūtījuma nosaukums saglabāts.'});
+  return;
+ }
+ const d=$('#dialog');
+ let preview=null,previewRevision=null;
+ const editRow=r=>'<div class="row"><label>Garums, mm<input name="len" type="number" inputmode="decimal" min="1" max="100000" step="0.001" required value="'+e(r.len??'')+'"></label><label>Daudzums<input name="qty" type="number" min="1" max="500" step="1" required value="'+e(r.qty??1)+'"></label><button type="button" data-edit-remove aria-label="Noņemt detaļu rindu">Noņemt</button></div>';
+ const startRows=o.rows?.length?o.rows:[{len:'',qty:1}];
+ d.classList.add('order-edit-dialog');
+ d.innerHTML='<form id="orderEditForm"><h2>Rediģēt '+e(o.id)+'</h2><p class="muted">Labo tikai vēl nesagrieztu pasūtījumu. Vecie rezervētie gabali tiks iekļauti pārrēķinā. Noliktava nemainīsies, kamēr neapstiprināsi labojumu.</p><label>Pasūtījuma nosaukums<input name="name" maxlength="100" required value="'+e(o.name)+'"></label><div class="grid" style="margin-top:10px"><label>Materiāla veids<select name="material" required>'+opts(o.material)+'</select></label><label>Zāģējuma platums, mm<input name="kerf" type="number" min="0" max="30" step="0.1" required value="'+e(o.kerf)+'"></label></div><div class="edit-fields">'+startRows.map(editRow).join('')+'</div><div class="actions"><button type="button" data-edit-add>Pievienot rindu</button><button type="button" data-edit-preview>Aprēķināt plānu</button></div><div class="edit-preview" aria-live="polite"></div><p id="formError" class="warn" role="alert"></p><div class="actions"><button class="primary" type="submit" disabled>Saglabāt labojumu</button><button type="button" id="closeDialog">Aizvērt</button></div></form>';
+ const form=d.querySelector('form'),fields=form.querySelector('.edit-fields'),out=form.querySelector('.edit-preview'),error=form.querySelector('#formError'),save=form.querySelector('[type=submit]'),close=form.querySelector('#closeDialog');
+ function syncRemove(){const buttons=fields.querySelectorAll('[data-edit-remove]');buttons.forEach(b=>b.disabled=buttons.length===1)}
+ function invalidate(){preview=null;previewRevision=null;save.disabled=true;out.replaceChildren();error.textContent=''}
+ function read(){const fd=new FormData(form);return {name:String(fd.get('name')).trim(),material:String(fd.get('material')),kerf:Number(fd.get('kerf')),rows:[...fields.querySelectorAll('.row')].map(r=>({len:Number(r.querySelector('[name=len]').value),qty:Number(r.querySelector('[name=qty]').value)}))}}
+ form.addEventListener('input',invalidate);
+ form.addEventListener('change',invalidate);
+ form.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b===close){d.close();return}
+  if(b.hasAttribute('data-edit-add')){invalidate();fields.insertAdjacentHTML('beforeend',editRow({}));syncRemove();fields.lastElementChild.querySelector('input').focus();return}
+  if(b.hasAttribute('data-edit-remove')&&!b.disabled){invalidate();b.closest('.row').remove();syncRemove();return}
+  if(b.hasAttribute('data-edit-preview')){
+   invalidate();if(!form.reportValidity())return;
+   try{const x=read();preview=makeOrderEditPlan(state,o.id,x.material,x.rows,x.kerf);previewRevision=revision;out.innerHTML='<h3>Jaunais griešanas plāns</h3>'+detail(preview);save.disabled=preview.missing.length>0||!preview.bars.length;if(save.disabled)error.textContent='Trūkst materiāla. Vecais pasūtījums un rezervācija netiks mainīti.';}
+   catch(err){error.textContent=err.message}
+  }
+ });
+ form.onsubmit=async ev=>{
+  ev.preventDefault();if(!preview||preview.missing.length||!form.reportValidity())return;
+  const x=read(),p=preview;
+  if(previewRevision!==revision){invalidate();error.textContent='Atlikumi ir mainījušies. Aprēķini plānu vēlreiz.';return}
+  const lock=ev=>ev.preventDefault();d.addEventListener('cancel',lock);
+  const controls=[...form.querySelectorAll('input,select,button')];controls.forEach(b=>b.disabled=true);
+  try{await commit(s=>applyOrderEdit(s,o.id,p,x.name));plan=null;orderSelected=o.id;d.close();render();note('Pasūtījums '+o.id+' labots. Materiālu rezervācija atjaunota.')}
+  catch(err){invalidate();error.textContent=err.message}
+  finally{controls.forEach(b=>b.disabled=false);syncRemove();save.disabled=true;d.removeEventListener('cancel',lock)}
+ };
+ syncRemove();d.showModal();
 }
 const stockFields=b=>'<div class="grid"><label>Gabala garums, mm<input name="len" type="number" min="1" max="100000" step="0.1" required value="'+e(b?.len??'')+'"></label><label>Gabala veids<select name="kind"><option value="bar">Stienis</option><option value="offcut"'+(b?.kind==='offcut'?' selected':'')+'>Atgriezums</option></select></label></div>';
 $('#screen').addEventListener('input',ev=>{if(ev.target.closest('#planForm')){remember();clearPlan()}});
@@ -451,7 +532,8 @@ document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.cl
 $('#screen').addEventListener('click',ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;const {act,id}=b.dataset;
  if(act==='refresh-guest-stats'){void loadGuestStats();return}
- if(act==='toggle-material'){stockMat=stockMat===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-material]')].find(x=>x.dataset.id===id)?.focus();return}
+ if(act==='toggle-order'){orderSelected=orderSelected===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-order]')].find(x=>x.dataset.id===id)?.focus();return}
+  if(act==='toggle-material'){stockMat=stockMat===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-material]')].find(x=>x.dataset.id===id)?.focus();return}
  if(act==='add-row'||act==='remove-row'){remember();plan=null;if(act==='add-row')rows.push({len:'',qty:'1'});else rows.splice(Number(id),1);render();return}
  if(act==='add-material')show('Jauns materiāla veids','<label>Nosaukums un izmērs<input name="name" maxlength="100" required placeholder="Piemēram, profils 40 × 20 × 2 mm"></label>',async fd=>{
   const name=String(fd.get('name')).trim();const existing=state.materials.find(m=>m.name.toLowerCase()===name.toLowerCase());if(existing?.archived)throw Error('Šis veids jau ir arhīvā. Atjauno to saraksta apakšā.');if(!name||existing)throw Error('Ievadi jaunu materiāla nosaukumu.');
@@ -490,11 +572,12 @@ $('#screen').addEventListener('click',ev=>{
  if(act==='order'&&plan&&!plan.missing.length){
   const p=plan;show('Izveidot pasūtījumu','<label>Pasūtījuma nosaukums<input name="name" maxlength="100" required placeholder="Piemēram, Galdiņa rāmis"></label><p class="muted">Izvēlētie materiāli tiks noņemti no pieejamajiem atlikumiem.</p>',async fd=>{
    const name=String(fd.get('name')).trim();if(!name)throw Error('Ievadi pasūtījuma nosaukumu.');
-   const o=await commit(s=>sale(s,p,name));plan=null;tab='orders';return o.id+' izveidots. Materiāli rezervēti.';
+   const o=await commit(s=>sale(s,p,name));plan=null;tab='orders';orderSelected=null;return o.id+' izveidots. Materiāli rezervēti.';
   },'Izveidot pasūtījumu');
  }
  const o=state.orders.find(x=>x.id===id);
- if(act==='print-order'&&o)print(o,o.id+' · '+o.name);
+ if(act==='edit-order'&&o){openOrderEditor(o);return}
+  if(act==='print-order'&&o)print(o,o.id+' · '+o.name);
  if(act==='cancel'&&o)show('Atcelt '+o.id+'?','<p>Atcel tikai tad, ja materiāli vēl nav griezti. Sākotnējie gabali atkal būs pieejami.</p>',async()=>{await commit(s=>closeOrder(s,id));plan=null;return 'Pasūtījums atcelts, materiāli atbrīvoti.'},'Atcelt pasūtījumu');
  if(act==='complete'&&o){
   show('Pabeigt '+o.id,'<p>Ievadi nomērītos atgriezumus. Ievadi 0, ja gabals nav jāglabā.</p>'+o.bars.map((q,i)=>'<label>'+e(q.id)+' · faktiskais atlikums, mm<input name="a'+i+'" type="number" min="0" max="'+round(q.len-q.cuts.reduce((n,c)=>n+c.len,0))+'" step="any" inputmode="decimal" required value="'+e(q.rest)+'"></label>').join(''),async fd=>{
