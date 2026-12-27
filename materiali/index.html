@@ -167,13 +167,15 @@ body:not(.public-view) #dialog input,body:not(.public-view) #dialog select{borde
 <script id="core">
 const round=n=>Math.round(n*1000)/1000;
 const fitting=(len,part,kerf)=>Math.abs(len-part)<0.0001?0:len>=part+kerf?round(len-part-kerf):null;
-function cuttingPlan(stock,rows,kerf){
+function cuttingPlan(stock,rows,kerf,allowEndTrim=false){
+ // Only the private planner opts in: the final cut may extend beyond the stock end.
+ const fit=(len,part)=>allowEndTrim&&len>=part&&len<part+kerf ? 0 : fitting(len,part,kerf);
  const needs=rows.flatMap(r=>Array(r.qty).fill(r.len)).sort((a,b)=>b-a);
  function run(mode,parts){
   const pool=stock.map(s=>({...s,rest:s.len,cuts:[]}));
   const missing=[];
   for(const part of parts){
-   const choices=pool.map(s=>({s,left:fitting(s.rest,part,kerf)})).filter(x=>x.left!==null);
+   const choices=pool.map(s=>({s,left:fit(s.rest,part)})).filter(x=>x.left!==null);
    choices.sort((a,b)=>{const aUsed=!!a.s.cuts.length,bUsed=!!b.s.cuts.length;
     return mode===0?(Number(!aUsed&&a.s.kind!=='offcut')-Number(!bUsed&&b.s.kind!=='offcut')||a.left-b.left):
     mode===1?(a.left-b.left||Number(!aUsed)-Number(!bUsed)):
@@ -199,7 +201,7 @@ function cuttingPlan(stock,rows,kerf){
   const key=i+':'+pool.map(b=>b.rest).sort((a,b)=>a-b).join(',');
   if(failed.has(key))return false;
   const part=needs[i],seen=new Set();
-  const choices=pool.map(b=>({b,left:fitting(b.rest,part,kerf)})).filter(c=>c.left!==null);
+  const choices=pool.map(b=>({b,left:fit(b.rest,part)})).filter(c=>c.left!==null);
   choices.sort((a,b)=>Number(a.b.kind!=='offcut')-Number(b.b.kind!=='offcut')||a.left-b.left);
   for(const {b,left} of choices){
    if(budget<=0)break;
@@ -242,9 +244,12 @@ function editableOrder(s,id){
 function makeOrderEditPlan(s,id,material,rows,kerf){
  const o=editableOrder(s,id),m=s.materials.find(x=>x.id===material&&!x.archived);
  if(!m||!Number.isFinite(kerf)||kerf<0||kerf>30||!rows.length||rows.some(r=>!Number.isFinite(r.len)||r.len<1||r.len>100000||!Number.isInteger(r.qty)||r.qty<1||r.qty>500)||rows.reduce((n,r)=>n+r.qty,0)>500)throw Error('Pārbaudi materiālu, detaļu izmērus, daudzumu un zāģējuma platumu (līdz 500 detaļām).');
- if(material===o.material&&kerf===o.kerf&&JSON.stringify(rows)===JSON.stringify(o.rows))return {...o,missing:[]};
+ const unchanged=material===o.material&&kerf===o.kerf&&JSON.stringify(rows)===JSON.stringify(o.rows);
  const pool=s.stock.filter(b=>b.material===material&&(!b.reserved||b.reserved===id));
- return {...cuttingPlan(pool,rows,kerf),material,materialName:m.name,rows,kerf};
+ const fresh=cuttingPlan(pool,rows,kerf,true);
+ // Recalculation with unchanged dimensions can release unnecessary bars; otherwise preserve the original reservation.
+ if(unchanged&&(fresh.missing.length||fresh.bars.length>=o.bars.length))return {...o,missing:[]};
+ return {...fresh,material,materialName:m.name,rows,kerf};
 }
 function renameOrder(s,id,name){
  const o=s.orders.find(x=>x.id===id);
@@ -479,11 +484,12 @@ function privateCutDetail(p){
  const bars=p.bars.map((b,i)=>{
   const pieces=b.cuts.map(c=>'<span class="piece" style="width:'+pct(c.len,b)+'%" title="'+f(c.len)+' mm">'+(pct(c.len,b)>=10?f(c.len):'')+'</span>'+
    (c.loss?'<span class="cutmark" style="width:'+pct(c.loss,b)+'%"></span>':'')).join('');
+  const last=b.cuts.at(-1),endTrim=last&&b.rest===0&&last.loss>0&&last.loss<p.kerf;
   const rest=b.rest>0?'<span class="rest-piece" style="width:'+pct(b.rest,b)+'%" title="Atlikums '+f(b.rest)+' mm">'+(pct(b.rest,b)>=10?f(b.rest):'')+'</span>':'';
   return '<div class="private-cut-row"><div class="private-bar-heading"><span><span class="private-bar-number">'+String(i+1).padStart(2,'0')+'</span> · '+f(b.len)+' mm</span><small>'+e(b.id)+' · '+(b.kind==='offcut'?'Atgriezums':'Stienis')+'</small></div>'+
    '<div class="private-cut-bar" aria-hidden="true">'+pieces+rest+'</div>'+
    '<p class="private-cut-sequence">'+b.cuts.map(c=>f(c.len)).join(' + ')+' mm</p>'+
-   '<p class="private-cut-info">Zāģējumi '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm · Atlikums <strong>'+f(b.rest)+' mm</strong>'+(p.actual?' · Faktiskais '+f(p.actual[i])+' mm':'')+'</p></div>';
+   '<p class="private-cut-info">Zāģējumi '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm · Atlikums <strong>'+f(b.rest)+' mm</strong>'+(p.actual?' · Faktiskais '+f(p.actual[i])+' mm':'')+'</p>'+(endTrim?'<p class="private-cut-info">Pēdējais griezums pie gala: '+f(last.loss)+' mm zudums.</p>':'')+'</div>';
  }).join('');
  const metrics=[[f(total),'detaļas'],[f(p.bars.length),'gabali'],[f(totalRest)+' mm','plānotais atlikums']];
  return '<div class="private-plan-metrics">'+metrics.map(([val,label])=>'<div class="metric"><strong>'+val+'</strong><small>'+label+'</small></div>').join('')+'</div>'+
@@ -661,7 +667,7 @@ function openOrderEditor(o){
   if(b.hasAttribute('data-edit-remove')&&!b.disabled){invalidate();b.closest('.row').remove();syncRemove();return}
   if(b.hasAttribute('data-edit-preview')){
    invalidate();if(!form.reportValidity())return;
-   try{const x=read();preview=makeOrderEditPlan(state,o.id,x.material,x.rows,x.kerf);previewRevision=revision;out.innerHTML='<h3>Jaunais griešanas plāns</h3>'+detail(preview);save.disabled=preview.missing.length>0||!preview.bars.length;if(save.disabled)error.textContent='Trūkst materiāla. Vecais pasūtījums un rezervācija netiks mainīti.';}
+   try{const x=read();preview=makeOrderEditPlan(state,o.id,x.material,x.rows,x.kerf);previewRevision=revision;out.innerHTML='<h3>Jaunais griešanas plāns</h3>'+detail(preview)+(preview.bars.some(b=>{const c=b.cuts.at(-1);return c&&b.rest===0&&c.loss>0&&c.loss<preview.kerf})?'<p class="muted">Pēdējā griezumā pie gala zāģējuma zudums var būt mazāks par ripas platumu.</p>':'');save.disabled=preview.missing.length>0||!preview.bars.length;if(save.disabled)error.textContent='Trūkst materiāla. Vecais pasūtījums un rezervācija netiks mainīti.';}
    catch(err){error.textContent=err.message}
   }
  });
@@ -683,7 +689,7 @@ $('#screen').addEventListener('change',ev=>{if(ev.target.id==='planMat'){remembe
 $('#screen').addEventListener('submit',ev=>{
  if(ev.target.id!=='planForm')return;ev.preventDefault();remember();const nums=rows.map(r=>({len:Number(r.len),qty:Number(r.qty)}));
  if(nums.reduce((s,x)=>s+x.qty,0)>500){note('Vienā plānā ievadi ne vairāk kā 500 detaļu.');return}
- plan={...cuttingPlan(state.stock.filter(b=>b.material===planMat&&!b.reserved),nums,Number(kerf)),material:planMat,materialName:mat(planMat).name,rows:nums,kerf:Number(kerf)};
+ plan={...cuttingPlan(state.stock.filter(b=>b.material===planMat&&!b.reserved),nums,Number(kerf),true),material:planMat,materialName:mat(planMat).name,rows:nums,kerf:Number(kerf)};
  render();note('Garināšanas plāns sagatavots. Noliktava nav mainīta.');if(matchMedia('(max-width:720px)').matches){$('#plan-result-title')?.focus();window.scrollTo(0,0)}
 });
 $('#workspace').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;remember();tab=b.dataset.tab;$('#work-account').open=false;render();note('');window.scrollTo(0,0)});
