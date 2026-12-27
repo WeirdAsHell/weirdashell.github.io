@@ -292,7 +292,43 @@ const date=x=>new Date(x).toLocaleDateString('lv-LV',{day:'numeric',month:'short
 const SUPABASE_URL = "https://vxrzoywvqwoboqdtmysf.supabase.co";
 const PUBLIC_KEY = "sb_publishable_8eYF4KCdxuSBouV_jMn-0w__mq_P4bY";
 let session=null,state=null,revision=null;
-let statsRequest=0;
+let statsRequest=0,refreshInFlight=null,restoringSession=false,loginPending=false;
+// Per-tab only: never store passwords, inventory, or order records.
+const TAB_SESSION='gs-materiali-session-v1',TAB_GUEST='gs-materiali-guest-draft-v1',TAB_PRIVATE='gs-materiali-private-draft-v1';
+function tabRead(key){try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}}
+function tabWrite(key,value){try{sessionStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
+function tabRemove(key){try{sessionStorage.removeItem(key)}catch{}}
+function sessionRecord(value){
+ if(!value||typeof value.access_token!=='string'||!value.access_token||typeof value.refresh_token!=='string'||!value.refresh_token||typeof value.user?.id!=='string'||!value.user.id)return null;
+ const supplied=Number(value.expires_at),life=Number(value.expires_in);
+ const expires_at=Number.isFinite(supplied)&&supplied>0?supplied:Number.isFinite(life)&&life>0?Math.floor(Date.now()/1000)+life:0;
+ return {access_token:value.access_token,refresh_token:value.refresh_token,expires_at,user:{id:value.user.id}};
+}
+function saveSession(){const record=sessionRecord(session);if(record)tabWrite(TAB_SESSION,record)}
+function expiredAuth(message='Sesija beigusies. Pieslēdzies vēlreiz.'){const err=Error(message);err.status=401;return err}
+async function rawRequest(path,options={},token=null){
+ const headers={apikey:PUBLIC_KEY,...(token?{Authorization:'Bearer '+token}:{}),...options.headers};
+ const r=await fetch(SUPABASE_URL+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!r.ok){const err=Error(r.status===401?'Pārbaudi pieslēgšanos vai pieslēdzies vēlreiz.':'Supabase neapstiprināja pieprasījumu.');err.status=r.status;throw err}
+ return r.json();
+}
+async function refreshSession(force=false){
+ if(!session)throw expiredAuth();
+ if(refreshInFlight)return refreshInFlight;
+ if(!force&&session.expires_at>Math.floor(Date.now()/1000)+60)return session;
+ const current=session;
+ const work=(async()=>{
+  let result;
+  try{result=await rawRequest('/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refresh_token:current.refresh_token})})}
+  catch(err){if([400,401,403].includes(err.status))throw expiredAuth();throw err}
+  if(session!==current)throw expiredAuth();
+  const next=sessionRecord(result);
+  if(!next||next.user.id!==current.user.id)throw expiredAuth();
+  session=next;saveSession();return session;
+ })();
+ refreshInFlight=work;
+ try{return await work}finally{if(refreshInFlight===work)refreshInFlight=null}
+}
 function countGuest(eventName){
  if(session||$('#auth-screen').hidden)return;
  // No visitor IDs, cookies, material names or sizes: only an event category.
@@ -310,13 +346,13 @@ function statsTable(items,period,type){
  items.map(r=>'<tr><th scope="row">'+e(format.format(new Date((type==='day'?r.day:r.month+'-01')+'T00:00:00Z')))+'</th><td>'+f(r.calculations)+'</td><td>'+f(r.pdf_downloads)+'</td></tr>').join('')+'</tbody></table></div>';
 }
 async function loadGuestStats(){
- const requestId=++statsRequest,owner=session;
+ const requestId=++statsRequest,owner=session?.user.id;
  const root=$('#guest-stats-body');
  if(!root||!owner)return;
  root.textContent='Ielādē statistiku…';
  try{
   const data=await request('/rest/v1/rpc/gs_materiali_guest_summary',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-  if(requestId!==statsRequest||owner!==session||tab!=='stats'||root!==$('#guest-stats-body'))return;
+  if(requestId!==statsRequest||owner!==session?.user.id||tab!=='stats'||root!==$('#guest-stats-body'))return;
   const dayRows=new Map(data.days.map(r=>[r.day,r]));
   const day=new Date(data.today+'T00:00:00Z'),days=[];
   for(let i=0;i<30;i++){
@@ -334,7 +370,7 @@ async function loadGuestStats(){
   const cards=[[data.calculations,'Aprēķini kopā'],[data.pdf_downloads,'PDF lejupielādes kopā'],[days[0].calculations,'Aprēķini šodien'],[months[0].calculations,'Aprēķini šomēnes']];
   root.innerHTML='<div class="stats-metrics">'+cards.map(([v,t])=>'<div class="metric"><strong>'+f(v)+'</strong><small>'+e(t)+'</small></div>').join('')+'</div><h3>Pa dienām · pēdējās 30 dienas</h3>'+statsTable(days,'Datums','day')+'<h3>Pa mēnešiem · pēdējie 12 mēneši</h3>'+statsTable(months,'Mēnesis','month');
  }catch(err){
-  if(requestId===statsRequest&&owner===session&&tab==='stats'&&root===$('#guest-stats-body'))root.textContent='Statistiku neizdevās ielādēt. Pamēģini atjaunot.';
+  if(requestId===statsRequest&&owner===session?.user.id&&tab==='stats'&&root===$('#guest-stats-body'))root.textContent='Statistiku neizdevās ielādēt. Pamēģini atjaunot.';
  }
 }
 function renderGuestStats(){
@@ -343,23 +379,34 @@ function renderGuestStats(){
 let tab='stock',stockMat=null,orderSelected=null,planMat=null,kerf='3',rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}],plan=null;
 function note(msg){$('#notice').textContent=msg}
 async function request(path,options={}){
- const headers={apikey:PUBLIC_KEY, ...(session?{Authorization:'Bearer '+session.access_token}:{}),...options.headers};
- const r=await fetch(SUPABASE_URL+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
- if(!r.ok){const err=Error(r.status===401?'Pārbaudi pieslēgšanos vai pieslēdzies vēlreiz.':'Supabase neapstiprināja pieprasījumu.');err.status=r.status;throw err}
- return r.json();
+ if(path.startsWith('/auth/')||!session)return rawRequest(path,options);
+ const owner=session.user.id;
+ await refreshSession();
+ const token=session?.access_token;
+ if(!token||session.user.id!==owner)throw expiredAuth();
+ try{return await rawRequest(path,options,token)}
+ catch(err){
+  if(err.status!==401||!session||session.user.id!==owner)throw err;
+  // Only retry a confirmed auth rejection, never an ambiguous network error.
+  if(session.access_token===token)await refreshSession(true);
+  if(!session||session.user.id!==owner)throw expiredAuth();
+  return rawRequest(path,options,session.access_token);
+ }
 }
 const base='/rest/v1/gs_materiali_state';
 const ownerQuery=()=>'?owner_id=eq.'+encodeURIComponent(session.user.id);
 async function readState(){
+ const owner=session?.user.id;
  const result=await request(base+ownerQuery()+'&select=revision,payload');
- if(result.length!==1)throw Error('Šim kontam nav piešķirta materiālu uzskaites pieeja.');
+ if(!owner||session?.user.id!==owner)throw expiredAuth();
+ if(result.length!==1){const err=Error('Šim kontam nav piešķirta materiālu uzskaites pieeja.');err.status=403;throw err}
  state=result[0].payload;revision=result[0].revision;if(orderSelected&&!state.orders.some(o=>o.id===orderSelected))orderSelected=null;
  syncMaterialSelection();
  plan=null;
 }
 async function commit(operation){
  if(!session||!state)throw Error('Vispirms pieslēdzies.');
- const next=structuredClone(state);const result=operation(next);const currentRev=revision;
+ const owner=session.user.id;const next=structuredClone(state);const result=operation(next);const currentRev=revision;
  let saved;
  try{
   saved=await request(base+ownerQuery()+'&revision=eq.'+currentRev+'&select=revision,payload',{
@@ -370,27 +417,60 @@ async function commit(operation){
   if(err.status===401){signOut('Sesija beigusies. Pieslēdzies vēlreiz.');throw err}
   throw Error('Neizdevās apstiprināt saglabāšanu. Atjauno atlikumus, pirms mēģini vēlreiz.');
  }
+ if(session?.user.id!==owner)throw expiredAuth();
  if(saved.length!==1||saved[0].revision!==currentRev+1){
   await readState();render();
   throw Error('Atlikums mainīts citā ierīcē. Ielādēti jaunākie dati; pārbaudi un mēģini vēlreiz.');
  }
  state=saved[0].payload;revision=saved[0].revision;return result;
 }
-function signOut(message=''){
+function resetPrivateMemory(){
  session=null;state=null;revision=null;plan=null;tab='stock';stockMat=null;orderSelected=null;planMat=null;kerf='3';rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}];
- if($('#dialog').open)$('#dialog').close();
- $('#screen').replaceChildren();$('#metrics').replaceChildren();$('#print-area').replaceChildren();note('');$('#workspace').hidden=true;$('#auth-screen').hidden=false;document.body.classList.add('public-view');$('#auth-status').textContent=message;
+ statsRequest++;refreshInFlight=null;
+ for(const id of ['#dialog','#print-preview']){const d=$(id);if(d.open)d.close()}
+ $('#dialog').replaceChildren();$('#screen').replaceChildren();$('#metrics').replaceChildren();$('#print-area').replaceChildren();$('#print-preview-body').replaceChildren();
+ if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;for(const id of ['#open-pdf','#save-pdf'])$(id).removeAttribute('href');$('#share-pdf').onclick=null;$('#share-pdf').hidden=true;$('#save-pdf').onclick=null;$('#pdf-warning').textContent='';
+ $('#work-account').open=false;note('');$('#workspace').hidden=true;$('#auth-screen').hidden=false;document.body.classList.add('public-view');
+}
+function signOut(message=''){
+ tabRemove(TAB_SESSION);tabRemove(TAB_PRIVATE);resetPrivateMemory();restoreGuestDraft();$('#auth-status').textContent=message;
+}
+function showPrivate(){
+ $('#login-panel').open=false;$('#auth-screen').hidden=true;$('#workspace').hidden=false;document.body.classList.remove('public-view');$('#auth-status').textContent='';render();
+}
+async function restoreSession(){
+ if(restoringSession||loginPending)return;
+ const saved=sessionRecord(tabRead(TAB_SESSION));
+ if(!saved){if(session||!$('#workspace').hidden)signOut();return}
+ restoringSession=true;
+ const b=$('#login').querySelector('button');b.disabled=true;
+ // Revalidate the session before displaying a cached history entry's private records.
+ resetPrivateMemory();session=saved;
+ $('#auth-status').textContent='Atjauno pieslēgšanos…';
+ try{
+  await readState();restorePrivateDraft();saveSession();showPrivate();
+ }catch(err){
+  if([400,401,403].includes(err.status)){signOut(err.message);$('#login-panel').open=true}
+  else{
+   resetPrivateMemory();$('#login-panel').open=true;$('#auth-status').textContent='Neizdevās atjaunot pieslēgšanos. Pārlādē lapu vai pieslēdzies vēlreiz.';
+  }
+ }finally{restoringSession=false;b.disabled=false}
 }
 $('#login').addEventListener('submit',async ev=>{
- ev.preventDefault();const fd=new FormData(ev.target),b=ev.target.querySelector('button');b.disabled=true;$('#auth-status').textContent='Pieslēdzas…';
+ ev.preventDefault();if(restoringSession||loginPending)return;
+ loginPending=true;const fd=new FormData(ev.target),b=ev.target.querySelector('button');b.disabled=true;$('#auth-status').textContent='Pieslēdzas…';
  let loggedIn=false;
  try{
-  session=await request('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(fd.get('email')).trim(),password:String(fd.get('password'))})});
-  loggedIn=true; await readState();resetGuest();$('#login-panel').open=false;$('#auth-screen').hidden=true;$('#workspace').hidden=false;document.body.classList.remove('public-view');$('#auth-status').textContent='';render();ev.target.reset();
- }catch(err){signOut(loggedIn?err.message:'Neizdevās pieslēgties. Pārbaudi kontu, paroli un tīkla savienojumu.');ev.target.elements.password.value=''}
- finally{b.disabled=false}
+  const result=await request('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(fd.get('email')).trim(),password:String(fd.get('password'))})});
+  const next=sessionRecord(result);if(!next)throw expiredAuth();session=next;loggedIn=true;
+  await readState();
+  const saved=tabRead(TAB_PRIVATE);if(saved&&saved.owner!==session.user.id)tabRemove(TAB_PRIVATE);
+  restorePrivateDraft();saveSession();showPrivate();ev.target.reset();
+ }catch(err){
+  signOut(loggedIn?err.message:'Neizdevās pieslēgties. Pārbaudi kontu, paroli un tīkla savienojumu.');ev.target.elements.password.value='';
+ }finally{loginPending=false;b.disabled=false}
 });
-$('#signout').onclick=()=>{$('#work-account').open=false;signOut()};
+$('#signout').onclick=()=>signOut();
 $('#refresh').onclick=async()=>{try{$('#work-account').open=false;remember();await readState();render();note('Ielādēti jaunākie atlikumi.')}catch(err){if(err.status===401)signOut('Sesija beigusies. Pieslēdzies vēlreiz.');else note(err.message)}};
 function opts(sel){return activeMaterials().map(m=>'<option value="'+e(m.id)+'"'+(sel===m.id?' selected':'')+'>'+e(m.name)+'</option>').join('')}
 function mat(id){return state.materials.find(m=>m.id===id)}
@@ -519,9 +599,34 @@ function renderOrders(){
  }).join('');
  return '<div class="card order-list"><h2>Pasūtījumi</h2><p class="muted">Izvēlies pasūtījumu, lai apskatītu griešanas plānu un darbības. Rezervētie materiāli nav pieejami citiem pasūtījumiem.</p>'+(listing||'<p>Pagaidām nav neviena pasūtījuma.</p>')+'</div>';
 }
-function render(){document.querySelectorAll('#workspace [data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab!=='orders';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():tab==='stats'?renderGuestStats():renderPlan();if(tab==='plan')updatePlanAvailability();if(tab==='stats')void loadGuestStats()}
+function render(){document.querySelectorAll('#workspace [data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab!=='orders';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():tab==='stats'?renderGuestStats():renderPlan();if(tab==='plan')updatePlanAvailability();if(tab==='stats')void loadGuestStats();savePrivateDraft()}
 function remember(){const form=$('#planForm');if(!form)return;planMat=$('#planMat').value;kerf=form.elements.kerf.value;rows=[...form.querySelectorAll('.row')].map(r=>({len:r.querySelector('[name=len]').value,qty:r.querySelector('[name=qty]').value}))}
 function clearPlan(){plan=null;$('#plan-results')?.remove();$('#screen .private-plan')?.classList.remove('has-result')}
+function privateInputValid(rawRows,width,material){
+ return !!mat(material)&&Array.isArray(rawRows)&&rawRows.length>0&&rawRows.length<=500&&String(width).trim()!==''&&Number.isFinite(Number(width))&&Number(width)>=0&&Number(width)<=30&&rawRows.every(r=>String(r.len).trim()!==''&&Number.isFinite(Number(r.len))&&Number(r.len)>=1&&Number(r.len)<=100000&&Number.isInteger(Number(r.qty))&&Number(r.qty)>=1&&Number(r.qty)<=500)&&rawRows.reduce((n,r)=>n+Number(r.qty),0)<=500;
+}
+function buildPrivatePlan(){
+ if(!privateInputValid(rows,kerf,planMat))return null;
+ const nums=rows.map(r=>({len:Number(r.len),qty:Number(r.qty)}));
+ return {...cuttingPlan(state.stock.filter(b=>b.material===planMat&&!b.reserved),nums,Number(kerf),true),material:planMat,materialName:mat(planMat).name,rows:nums,kerf:Number(kerf)};
+}
+function savePrivateDraft(){
+ if(!session||!state||$('#workspace').hidden)return;
+ tabWrite(TAB_PRIVATE,{owner:session.user.id,tab,stockMat,orderSelected,planMat,kerf:String(kerf),rows:rows.map(r=>({len:String(r.len),qty:String(r.qty)})),calculated:!!plan});
+}
+function restorePrivateDraft(){
+ const saved=tabRead(TAB_PRIVATE);
+ if(!saved||saved.owner!==session?.user.id)return;
+ if(['stock','plan','orders','stats'].includes(saved.tab))tab=saved.tab;
+ stockMat=typeof saved.stockMat==='string'?saved.stockMat:null;
+ orderSelected=typeof saved.orderSelected==='string'&&state.orders.some(o=>o.id===saved.orderSelected)?saved.orderSelected:null;
+ planMat=typeof saved.planMat==='string'?saved.planMat:planMat;
+ if(typeof saved.kerf==='string'&&saved.kerf.length<=30)kerf=saved.kerf;
+ if(Array.isArray(saved.rows)&&saved.rows.length>0&&saved.rows.length<=500&&saved.rows.every(r=>r&&typeof r.len==='string'&&r.len.length<=30&&typeof r.qty==='string'&&r.qty.length<=10))rows=saved.rows.map(r=>({len:r.len,qty:r.qty}));
+ const savedMaterial=planMat;
+ syncMaterialSelection();
+ if(saved.calculated&&savedMaterial===planMat)plan=buildPrivatePlan();
+}
 let pdfUrl=null;
 function pdfBlob(jpegs){
  const encoder=new TextEncoder(),chunks=[], offsets=[0];let cursor=0;
@@ -684,12 +789,12 @@ function openOrderEditor(o){
  syncRemove();d.showModal();
 }
 const stockFields=b=>'<div class="grid"><label>Gabala garums, mm<input name="len" type="number" min="1" max="100000" step="0.1" required value="'+e(b?.len??'')+'"></label><label>Gabala veids<select name="kind"><option value="bar">Stienis</option><option value="offcut"'+(b?.kind==='offcut'?' selected':'')+'>Atgriezums</option></select></label></div>';
-$('#screen').addEventListener('input',ev=>{if(ev.target.closest('#planForm')){remember();clearPlan();updatePlanAvailability()}});
-$('#screen').addEventListener('change',ev=>{if(ev.target.id==='planMat'){remember();clearPlan();updatePlanAvailability()}});
+$('#screen').addEventListener('input',ev=>{if(ev.target.closest('#planForm')){remember();clearPlan();updatePlanAvailability();savePrivateDraft()}});
+$('#screen').addEventListener('change',ev=>{if(ev.target.id==='planMat'){remember();clearPlan();updatePlanAvailability();savePrivateDraft()}});
 $('#screen').addEventListener('submit',ev=>{
  if(ev.target.id!=='planForm')return;ev.preventDefault();remember();const nums=rows.map(r=>({len:Number(r.len),qty:Number(r.qty)}));
  if(nums.reduce((s,x)=>s+x.qty,0)>500){note('Vienā plānā ievadi ne vairāk kā 500 detaļu.');return}
- plan={...cuttingPlan(state.stock.filter(b=>b.material===planMat&&!b.reserved),nums,Number(kerf),true),material:planMat,materialName:mat(planMat).name,rows:nums,kerf:Number(kerf)};
+ plan=buildPrivatePlan();if(!plan){note('Pārbaudi detaļu garumus, skaitu un zāģējuma platumu.');savePrivateDraft();return}
  render();note('Garināšanas plāns sagatavots. Noliktava nav mainīta.');if(matchMedia('(max-width:720px)').matches){$('#plan-result-title')?.focus();window.scrollTo(0,0)}
 });
 $('#workspace').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;remember();tab=b.dataset.tab;$('#work-account').open=false;render();note('');window.scrollTo(0,0)});
@@ -806,15 +911,49 @@ function resetGuest(){
  for(const kind of ['stock','parts'])addGuestRow(kind);
  clearGuestResult();
 }
-function readGuest(kind){
- return [...guestGroup(kind).children].map(d=>({type:Number(d.querySelector('.g-mat').value),len:Number(d.querySelector('.g-len').value),qty:Number(d.querySelector('.g-qty').value)}));
+function readGuestDraftRows(kind){
+ return [...guestGroup(kind).children].map(d=>({type:Number(d.querySelector('.g-mat').value),len:d.querySelector('.g-len').value,qty:d.querySelector('.g-qty').value}));
+}
+function readGuest(kind){return readGuestDraftRows(kind).map(r=>({type:r.type,len:Number(r.len),qty:Number(r.qty)}))}
+function saveGuestDraft(){
+ if($('#auth-screen').hidden)return;
+ tabWrite(TAB_GUEST,{types:guestTypes.map(t=>({id:t.id,label:t.label})),stock:readGuestDraftRows('stock'),parts:readGuestDraftRows('parts'),kerf:$('#guest-kerf').value,calculated:!!guestPlan});
+}
+function validGuestDraft(d){
+ if(!d||!Array.isArray(d.types)||d.types.length<1||d.types.length>30||!d.types.every(t=>t&&Number.isSafeInteger(t.id)&&t.id>=1&&t.id<=1000000&&typeof t.label==='string'&&t.label.length<=80)||new Set(d.types.map(t=>t.id)).size!==d.types.length)return false;
+ const ids=new Set(d.types.map(t=>t.id));
+ const validRows=rs=>Array.isArray(rs)&&rs.length>=1&&rs.length<=50&&rs.every(r=>r&&ids.has(r.type)&&typeof r.len==='string'&&r.len.length<=30&&typeof r.qty==='string'&&r.qty.length<=10);
+ return validRows(d.stock)&&validRows(d.parts)&&typeof d.kerf==='string'&&d.kerf.length<=30;
+}
+function restoreGuestDraft(){
+ const draft=tabRead(TAB_GUEST);
+ if(!validGuestDraft(draft)){resetGuest();return false}
+ $('#guest-error').textContent='';
+ clearGuestResult();
+ for(const kind of ['types','stock','parts'])guestGroup(kind).replaceChildren();
+ guestTypes=draft.types.map(t=>({id:t.id,label:t.label}));
+ guestNextType=Math.max(...guestTypes.map(t=>t.id))+1;
+ for(const t of guestTypes)renderGuestTypeRow(t);
+ for(const kind of ['stock','parts']){
+  for(const entry of draft[kind]){
+   addGuestRow(kind);const d=guestGroup(kind).lastElementChild;
+   d.querySelector('.g-mat').value=String(entry.type);
+   d.querySelector('.g-len').value=entry.len;
+   d.querySelector('.g-qty').value=entry.qty;
+  }
+  syncRemove(kind);
+ }
+ syncUsedTypes();$('#guest-kerf').value=draft.kerf;
+ if(draft.calculated&&gform.checkValidity())calculateGuest(false);
+ return true;
 }
 gform.addEventListener('input',ev=>{
  clearGuestResult();$('#guest-error').textContent='';
  if(ev.target.dataset.typeLabel){const t=guestTypes.find(x=>x.id===Number(ev.target.dataset.typeLabel));if(t)t.label=ev.target.value;syncTypeChoices()}
+ saveGuestDraft();
 });
-gform.addEventListener('change',ev=>{if(ev.target.matches('.g-mat')){clearGuestResult();syncUsedTypes()}});
-gform.addEventListener('reset',ev=>{ev.preventDefault();resetGuest()});
+gform.addEventListener('change',ev=>{clearGuestResult();if(ev.target.dataset.typeLabel){const t=guestTypes.find(x=>x.id===Number(ev.target.dataset.typeLabel));if(t)t.label=ev.target.value;syncTypeChoices()}if(ev.target.matches('.g-mat'))syncUsedTypes();saveGuestDraft()});
+gform.addEventListener('reset',ev=>{ev.preventDefault();tabRemove(TAB_GUEST);resetGuest();saveGuestDraft()});
 gform.addEventListener('click',ev=>{
  const b=ev.target.closest('button');
  if(!b)return;
@@ -822,6 +961,7 @@ gform.addEventListener('click',ev=>{
  if(b.dataset.typeRemove&&!b.disabled){guestTypes=guestTypes.filter(t=>t.id!==Number(b.dataset.typeRemove));b.closest('.guest-type-row').remove();clearGuestResult();syncTypeChoices();$('#guest-add-type').focus()}
  if(b.dataset.guestAdd){clearGuestResult();addGuestRow(b.dataset.guestAdd,true)}
  if(b.dataset.guestRemove){const k=b.dataset.guestRemove;b.closest('.guest-size-row').remove();syncRemove(k);syncUsedTypes();clearGuestResult();guestGroup(k).querySelector('.g-mat')?.focus()}
+ saveGuestDraft();
 });
 function guestGroups(types,stockRows,parts,width){
  const groups=[];let index=0;
@@ -833,8 +973,8 @@ function guestGroups(types,stockRows,parts,width){
  }
  return groups;
 }
-gform.addEventListener('submit',ev=>{
- ev.preventDefault();clearGuestResult();$('#guest-error').textContent='';
+function calculateGuest(count=true){
+ clearGuestResult();$('#guest-error').textContent='';
  const stockRows=readGuest('stock'), parts=readGuest('parts');
  if([stockRows,parts].some(rs=>rs.reduce((sum,r)=>sum+r.qty,0)>500)){$('#guest-error').textContent='Vienā plānā ievadi ne vairāk kā 500 pieejamos gabalus un 500 detaļas.';return}
  const labels=guestTypes.map(t=>typeName(t).toLocaleLowerCase('lv'));
@@ -842,8 +982,13 @@ gform.addEventListener('submit',ev=>{
  const width=Number($('#guest-kerf').value);
  guestPlan={groups:guestGroups(guestTypes,stockRows,parts,width)};
  const area=$('#guest-results');area.innerHTML='<h2>Griešanas shēma</h2>'+detail(guestPlan)+'<div class="actions"><button type="button" id="guest-print">Drukāt griešanas sarakstu</button></div>';area.hidden=false;
- countGuest('calculation');
+ if(count)countGuest('calculation');
  $('#guest-print').onclick=()=>print(guestPlan,'Viesa griešanas saraksts');
-});
-resetGuest();
+ saveGuestDraft();
+}
+gform.addEventListener('submit',ev=>{ev.preventDefault();calculateGuest(true)});
+restoreGuestDraft();
+void restoreSession();
+window.addEventListener('pagehide',ev=>{if(session&&state&&!$('#workspace').hidden){remember();savePrivateDraft();if(ev.persisted&&tabRead(TAB_SESSION))$('#workspace').hidden=true}else if(!$('#auth-screen').hidden)saveGuestDraft()});
+window.addEventListener('pageshow',ev=>{if(!ev.persisted)return;if(tabRead(TAB_SESSION)){void restoreSession()}else{if(session||!$('#workspace').hidden)signOut();else if(tabRead(TAB_GUEST))restoreGuestDraft()}});
 </script></body></html>
