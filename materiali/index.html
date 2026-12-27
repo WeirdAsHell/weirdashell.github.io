@@ -31,6 +31,123 @@
 .guest-brand{display:flex;justify-content:center;margin:0 0 12px}.guest-brand img{display:block;width:auto;height:clamp(56px,12vw,80px);max-width:100%;object-fit:contain}
 .stats-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0 22px}.stats-table-wrap{overflow:auto;margin:0 0 20px}.stats-table{border-collapse:collapse;width:100%;font-size:.92rem}.stats-table th,.stats-table td{border-bottom:1px solid var(--line);padding:9px 7px;text-align:right}.stats-table th:first-child{text-align:left}.stats-table thead{background:var(--soft)}.stats-table tbody th{font-weight:500}
 .order-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);font-weight:500}.order-summary{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.order-summary .chip{margin:0}.order-entry .material-content{padding-top:12px}.order-entry .order-summary>strong{font-size:1rem}.order-list .material-toggle{padding:10px 6px}.edit-preview{margin-top:12px;max-height:42vh;overflow:auto;border-top:1px solid var(--line);padding-top:12px}.edit-preview:empty{display:none}.edit-fields .row{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr) auto}.order-edit-dialog{width:min(680px,94vw)}
+/* Private workshop design. All selectors exclude the public/guest view. */
+body:not(.public-view){background:#f8f8f5;color:#202622}
+body:not(.public-view)>header{display:none}
+#workspace{--ink:#202622;--muted:#62695f;--green:#415b3d;--line:#d9ddd5;--soft:#e9eee2;--paper:#f8f8f5;--orange:#8f441c;max-width:1120px;padding-top:24px;padding-bottom:30px;font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#workspace .work-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 0 20px}
+#workspace .work-brand{font-size:.77rem;letter-spacing:.18em;font-weight:750;color:var(--ink);text-transform:uppercase}
+#workspace .work-account{position:relative}
+#workspace .work-account summary{list-style:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;cursor:pointer;color:var(--ink)}
+#workspace .work-account summary::-webkit-details-marker{display:none}
+#workspace .work-account summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+#workspace .work-account[open] summary{background:var(--soft)}
+#workspace .work-account-panel{position:absolute;z-index:5;right:0;top:52px;min-width:215px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:4px;box-shadow:0 8px 26px #20262212}
+#workspace .work-account-panel button{font-weight:550;text-align:left;background:transparent;border:0}
+#workspace .work-account-panel button:hover{background:var(--soft)}
+#workspace .work-account-panel button[aria-pressed=true]{color:var(--green);background:var(--soft)}
+#workspace .work-nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 24px;padding:0}
+#workspace .work-nav button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:570;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px 13px}
+#workspace .work-nav button[aria-pressed=true]{color:var(--green);border-bottom-color:var(--green);font-weight:700}
+#workspace .work-nav svg{width:21px;height:21px;flex-shrink:0}
+#workspace .card{background:transparent;border:0;border-radius:0;padding:0;margin:0 0 26px}
+#workspace h2{font-size:clamp(1.7rem,4vw,2.4rem);font-weight:680;letter-spacing:-.045em;line-height:1.15;margin:0 0 12px}
+#workspace h3{font-size:1.06rem;font-weight:680;margin:0 0 8px}
+#workspace .eyebrow{font-size:.73rem;font-weight:700;letter-spacing:.19em;color:var(--green);text-transform:uppercase;margin-bottom:8px}
+#workspace .muted,#workspace small{color:var(--muted)}
+#workspace .chip{background:var(--soft);border-radius:5px;color:var(--green);font-weight:600}
+#workspace button,#workspace .button-link{border-color:var(--line);border-radius:8px;font-weight:560;min-height:44px}
+#workspace button.primary{background:var(--green);border-color:var(--green);color:white;font-weight:650}
+#workspace button:hover{background:var(--soft)}
+#workspace button.primary:hover{background:#324a30}
+#workspace input,#workspace select{border:1px solid #c1c6bd;border-radius:8px;min-height:46px;background:#fff;color:var(--ink);font-weight:500}
+#workspace input:focus,#workspace select:focus,#workspace button:focus-visible{outline:2px solid #6c8660;outline-offset:2px}
+#workspace label{font-size:.9rem;font-weight:550}
+#workspace .summary{border-bottom:1px solid var(--line);padding-bottom:14px}
+#workspace .metric{background:none;border:0;min-width:0;padding:12px 8px;text-align:center;border-radius:0}
+#workspace .metric+.metric{border-left:1px solid var(--line)}
+#workspace .metric strong{font-variant-numeric:tabular-nums;font-size:clamp(1.15rem,4vw,1.8rem);line-height:1.2}
+#workspace .metric small{display:block;font-size:.81rem;line-height:1.3}
+#workspace .materials-head{gap:16px;margin-bottom:18px}
+#workspace .material-toggle{border:0;border-radius:0;background:transparent;padding:14px 0;font-weight:650;min-height:58px}
+#workspace .material-toggle[aria-expanded=true]{background:transparent;color:var(--green)}
+#workspace .material-toggle:hover{background:#edf0e9}
+#workspace .material-content{padding:0 0 20px}
+#workspace .material-plus{display:flex;align-items:center;justify-content:center;width:30px;height:30px;background:var(--soft);border-radius:50%;flex:none}
+#workspace .stock-group{border-top:1px solid var(--line);padding-top:16px}
+#workspace .order-entry .order-summary>strong{font-size:1.15rem}
+#workspace .order-meta{font-size:.82rem}
+#workspace .note{border-left:3px solid var(--green);background:var(--soft);border-radius:5px;font-size:.9rem;margin:0 0 16px}
+#workspace .page-foot{margin:28px 0 0;color:var(--muted);font-size:.8rem}
+#workspace .private-plan{display:block}
+#workspace .private-plan-grid{display:grid;grid-template-columns: minmax(0,1fr);gap:24px}
+#workspace .private-plan.has-result .private-plan-grid{grid-template-columns:minmax(0,.82fr) minmax(0,1.2fr);gap:clamp(20px,4vw,48px)}
+#workspace .private-plan-grid:not(:has(>#plan-results)){max-width:680px}
+#workspace .plan-steps{display:flex;gap:24px;border-bottom:1px solid var(--line);font-size:.9rem;color:var(--muted);margin:0 0 20px}
+#workspace .plan-steps span{padding:0 0 9px;border-bottom:3px solid transparent;margin-bottom:-1px}
+#workspace .plan-steps .active{color:var(--green);font-weight:700;border-bottom-color:var(--green)}
+#workspace .plan-section{padding:17px 0;border-bottom:1px solid var(--line)}
+#workspace #planForm>.muted{margin:0 0 4px}
+#workspace .plan-section:first-of-type{padding-top:10px}
+#workspace .available-line{display:flex;align-items:baseline;gap:12px;justify-content:space-between;margin-top:12px;font-size:.86rem}
+#workspace .available-line strong{color:var(--green);font-weight:650;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#workspace .plan-kerf{display:grid;grid-template-columns:1fr minmax(92px,45%);align-items:center;gap:12px}
+#workspace .add-part{background:var(--soft);border:0;color:var(--green);display:inline-flex;align-items:center;gap:6px;margin-top:8px}
+#workspace #planForm .row{grid-template-columns:minmax(0,1fr) minmax(0,.62fr) auto;gap:8px;margin:12px 0}
+#workspace #planForm .remove-part{font-size:1.25rem;font-weight:500;padding:6px 10px;color:var(--muted);align-self:end}
+#workspace .full-button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px}
+#workspace .full-button svg{width:20px;height:20px}
+#workspace .plan-result-head{display:flex;justify-content:space-between;align-items:start;gap:10px}
+#workspace #plan-results{min-width:0}
+#workspace #plan-results h2{margin-bottom:8px}
+#workspace .plan-status{display:flex;gap:8px;align-items:center;color:var(--green);font-size:.92rem;font-weight:650;margin:0 0 14px}
+#workspace .plan-status.warn{color:var(--orange)}
+#workspace .plan-status svg{width:18px;height:18px}
+#workspace .plan-edit-summary{display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0 16px;margin:0 0 8px;line-height:1.4;font-size:.87rem}
+#workspace .plan-edit-summary button{color:var(--green);text-decoration:underline;background:none;border:0;white-space:nowrap;padding:4px 2px}
+#workspace .private-plan-metrics{display:grid;grid-template-columns:.82fr .82fr 1.36fr;padding:12px 0;margin-bottom:7px}
+#workspace .private-plan-metrics .metric strong{font-size:clamp(1.15rem,4vw,1.9rem)}
+#workspace .private-cut-row{margin:0 0 18px}
+#workspace .private-bar-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.94rem;margin-bottom:7px;font-weight:630;overflow-wrap:anywhere}
+#workspace .private-bar-number{color:var(--green);font-variant-numeric:tabular-nums}
+#workspace .private-cut-bar{height:39px;border:1px solid #71806a;border-radius:5px;display:flex;overflow:hidden;background:#fff;font-variant-numeric:tabular-nums}
+#workspace .private-cut-bar span{min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+#workspace .private-cut-bar .piece{background:#dce7cf;color:#202622;font-size:.83rem;font-weight:700;border-right:1px solid #71806a;flex:none}
+#workspace .private-cut-bar .cutmark{background:#415b3d;flex:none}
+#workspace .private-cut-bar .rest-piece{background:repeating-linear-gradient(135deg,#fcfcfa,#fcfcfa 6px,#e0e5dc 6px,#e0e5dc 7px);color:var(--green);font-weight:680;font-size:.79rem;flex:none}
+#workspace .private-cut-sequence{font-size:.83rem;line-height:1.45;margin:6px 0 2px;color:var(--muted);overflow-wrap:anywhere}
+#workspace .private-cut-info{font-size:.83rem;margin:0;color:var(--muted)}
+#workspace .private-balance{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-size:.9rem;margin:8px 0}
+#workspace .private-balance strong{color:var(--green);font-variant-numeric:tabular-nums}
+#workspace .result-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+#workspace .result-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px}
+#workspace .result-actions svg{height:18px;width:18px;flex:none}
+body:not(.public-view) #dialog{--ink:#202622;--muted:#62695f;--green:#415b3d;--line:#d9ddd5;--soft:#e9eee2;background:#f8f8f5;color:var(--ink);border-color:var(--line);border-radius:12px}
+body:not(.public-view) #dialog button.primary{background:var(--green);border-color:var(--green)}
+body:not(.public-view) #dialog input,body:not(.public-view) #dialog select{border-color:#c1c6bd}
+@media(max-width:720px){
+ #workspace{padding:18px 20px calc(100px + env(safe-area-inset-bottom,0px));max-width:560px}
+ #workspace .work-top{padding:0 0 24px}
+ #workspace .work-nav{position:fixed;z-index:4;bottom:0;left:0;right:0;background:#f8f8f5;border-top:1px solid var(--line);border-bottom:0;margin:0;justify-content:space-around;gap:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px))}
+ #workspace .work-nav button{flex:1;flex-direction:column;gap:4px;font-size:.72rem;min-height:55px;line-height:1;white-space:nowrap;padding:6px 3px;border-bottom-width:2px}
+ #workspace .work-nav svg{width:22px;height:22px}
+ #workspace .work-account-panel{right:0;min-width:200px}
+ #workspace .private-plan.has-result .private-plan-grid{grid-template-columns:1fr;gap:0}
+ #workspace .private-plan.has-result #planForm{display:none}
+ #workspace .private-plan.has-result #plan-results{display:block}
+ #workspace .private-plan-metrics .metric:first-child{padding-left:0}
+ #workspace .private-plan-metrics .metric:last-child{padding-right:0}
+ #workspace .result-actions{grid-template-columns:1fr}
+ #workspace .material-toggle{gap:8px}
+ #workspace .materials-head h2{flex-basis:100%}
+ #workspace .materials-head .primary{width:100%}
+ #workspace .stock-group .line{align-items:flex-start}
+ #workspace .stock-group .line .actions{margin-top:5px}
+ #workspace h2{font-size:1.95rem}
+ #workspace .private-cut-bar .piece,#workspace .private-cut-bar .rest-piece{font-size:.73rem}
+}
+@media(max-width:360px){#workspace{padding-left:14px;padding-right:14px}#workspace .private-plan-metrics .metric strong{font-size:1rem}#workspace .plan-steps{gap:20px}#workspace #planForm .row{gap:6px}#workspace .private-cut-bar{height:32px}}
+
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
 <main id="auth-screen"><div class="guest-brand"><img src="/img/Garazas_Studija_Logo.png" alt="Garāžas Studija" decoding="async"></div><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
@@ -45,7 +162,7 @@
 <p class="warn" id="guest-error" role="status"></p></form>
 <section id="guest-results" hidden aria-live="polite"></section></section>
 <details class="card compact-login" id="login-panel"><summary>Pieslēgties materiālu uzskaitei</summary><form id="login"><div class="grid"><label>E-pasts<input type="email" name="email" autocomplete="username" required></label><label>Parole<input type="password" name="password" autocomplete="current-password" required></label></div><div class="actions"><button type="submit" class="primary">Pieslēgties</button></div><p class="warn" id="auth-status" role="status"></p></form></details></main>
-<main id="workspace" hidden><nav aria-label="Sadaļas"><button data-tab="stock">Materiāli</button><button data-tab="plan">Garināšana</button><button data-tab="orders">Pasūtījumi</button><button data-tab="stats">Viesu statistika</button></nav><div class="actions" style="margin:0 0 12px"><button id="signout">Izrakstīties</button><button id="refresh">Atjaunot atlikumus</button></div><div id="metrics" class="summary"></div><section id="screen"></section><div id="notice" class="note" role="status" aria-live="polite"></div><p id="storage" class="page-foot">Izmaiņas saglabājas Supabase un ir pieejamas citās ierīcēs ar to pašu kontu. Materiālu veidi, kas sākas ar TESTA, ir piemēri.</p></main>
+<main id="workspace" hidden><div class="work-top"><span class="work-brand">Garage Studio</span><details class="work-account" id="work-account"><summary aria-label="Konta izvēlne"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg></summary><div class="work-account-panel"><button type="button" data-tab="stats">Viesu statistika</button><button type="button" id="refresh">Atjaunot atlikumus</button><button type="button" id="signout">Izrakstīties</button></div></details></div><nav class="work-nav" aria-label="Sadaļas"><button type="button" data-tab="stock"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg><span>Materiāli</span></button><button type="button" data-tab="plan"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg><span>Garināšana</span></button><button type="button" data-tab="orders"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span>Pasūtījumi</span></button></nav><div id="notice" class="note" role="status" aria-live="polite"></div><div id="metrics" class="summary"></div><section id="screen"></section><p id="storage" class="page-foot">Izmaiņas saglabājas Supabase un ir pieejamas citās ierīcēs ar to pašu kontu. Materiālu veidi, kas sākas ar TESTA, ir piemēri.</p></main>
 <div id="print-area" class="print-only"></div><dialog id="dialog"></dialog><dialog id="print-preview" aria-labelledby="print-title"><h2 id="print-title">Garināšanas saraksts</h2><div class="actions print-actions"><button class="primary" type="button" id="share-pdf" hidden>Kopīgot PDF</button><a class="button-link" id="open-pdf" target="_blank" rel="noopener">Atvērt PDF</a><a class="button-link" id="save-pdf" download="garinasanas-saraksts.pdf">Lejupielādēt PDF</a><button type="button" id="native-print">Drukāt</button><form method="dialog"><button>Aizvērt</button></form></div><p class="muted">Ja drukas logs neatveras, atver PDF vai kopīgo to un izvēlies drukāšanu.</p><div id="print-preview-body"></div><p class="warn" id="pdf-warning" role="status"></p></dialog>
 <script id="core">
 const round=n=>Math.round(n*1000)/1000;
@@ -268,8 +385,8 @@ $('#login').addEventListener('submit',async ev=>{
  }catch(err){signOut(loggedIn?err.message:'Neizdevās pieslēgties. Pārbaudi kontu, paroli un tīkla savienojumu.');ev.target.elements.password.value=''}
  finally{b.disabled=false}
 });
-$('#signout').onclick=()=>signOut();
-$('#refresh').onclick=async()=>{try{remember();await readState();render();note('Ielādēti jaunākie atlikumi.')}catch(err){if(err.status===401)signOut('Sesija beigusies. Pieslēdzies vēlreiz.');else note(err.message)}};
+$('#signout').onclick=()=>{$('#work-account').open=false;signOut()};
+$('#refresh').onclick=async()=>{try{$('#work-account').open=false;remember();await readState();render();note('Ielādēti jaunākie atlikumi.')}catch(err){if(err.status===401)signOut('Sesija beigusies. Pieslēdzies vēlreiz.');else note(err.message)}};
 function opts(sel){return activeMaterials().map(m=>'<option value="'+e(m.id)+'"'+(sel===m.id?' selected':'')+'>'+e(m.name)+'</option>').join('')}
 function mat(id){return state.materials.find(m=>m.id===id)}
 function activeMaterials(s=state){return s.materials.filter(m=>!m.archived)}
@@ -341,24 +458,64 @@ function detail(p){
  (p.missing?.length?'<p class="warn">'+'Šajā plānā neizvietotas detaļas: '+countParts(p.missing)+'</p>':'')+
  p.bars.map((b,i)=>'<div class="planbar"><strong>'+e(b.id)+' · '+f(b.len)+' mm</strong> <small>'+ (b.kind==='offcut'?'Atgriezums':'Stienis')+'</small><div class="bar" aria-hidden="true">'+b.cuts.map(c=>'<span style="width:'+100*c.len/b.len+'%"></span>'+(c.loss?'<span class="cut" style="width:'+100*c.loss/b.len+'%"></span>':'')).join('')+'</div><p>Griešanas secība: '+b.cuts.map(c=>f(c.len)).join(' + ')+' mm</p><p><small>Griezumā '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm · Plānotais atlikums '+f(b.rest)+' mm'+(p.actual?' · Faktiskais '+f(p.actual[i])+' mm':'')+'</small></p></div>').join('');
 }
+const workIcons={"Layers": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/></svg>", "ClipboardList": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/></svg>", "CircleUserRound": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M17.925 20.056a6 6 0 0 0-11.851.001\"/><circle cx=\"12\" cy=\"11\" r=\"4\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg>", "Ruler": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z\"/><path d=\"m14.5 12.5 2-2\"/><path d=\"m11.5 9.5 2-2\"/><path d=\"m8.5 6.5 2-2\"/><path d=\"m17.5 15.5 2-2\"/></svg>", "ArrowRight": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg>", "Plus": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>", "Download": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/></svg>", "CheckCircle2": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>", "TriangleAlert": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg>", "X": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>"};
+const workIcon=name=>workIcons[name]||'';
+function updatePlanAvailability(){
+ const out=$('#plan-availability');
+ if(!out)return;
+ const available=state.stock.filter(b=>b.material===planMat&&!b.reserved);
+ const lengths=stockGroups(available).sort((a,b)=>b.length-a.length||b[0].len-a[0].len);
+ const text=lengths.length===1?f(lengths[0].length)+' × '+f(lengths[0][0].len)+' mm':
+  lengths.length?f(available.length)+' gab. · '+f(available.reduce((n,b)=>n+b.len,0)/1000)+' m':'Nav pieejamu gabalu';
+ out.textContent=text;
+ out.title=lengths.map(xs=>f(xs.length)+' × '+f(xs[0].len)+' mm').join(', ');
+}
+function privateCutDetail(p){
+ const total=p.bars.reduce((n,b)=>n+b.cuts.length,0);
+ const totalRest=round(p.bars.reduce((n,b)=>n+b.rest,0));
+ const totalFinished=round(p.bars.reduce((n,b)=>n+b.cuts.reduce((s,c)=>s+c.len,0),0));
+ const totalKerf=round(p.bars.reduce((n,b)=>n+b.cuts.reduce((s,c)=>s+c.loss,0),0));
+ const pct=(n,b)=>Math.max(0,Math.min(100,n/b.len*100));
+ const bars=p.bars.map((b,i)=>{
+  const pieces=b.cuts.map(c=>'<span class="piece" style="width:'+pct(c.len,b)+'%" title="'+f(c.len)+' mm">'+(pct(c.len,b)>=10?f(c.len):'')+'</span>'+
+   (c.loss?'<span class="cutmark" style="width:'+pct(c.loss,b)+'%"></span>':'')).join('');
+  const rest=b.rest>0?'<span class="rest-piece" style="width:'+pct(b.rest,b)+'%" title="Atlikums '+f(b.rest)+' mm">'+(pct(b.rest,b)>=10?f(b.rest):'')+'</span>':'';
+  return '<div class="private-cut-row"><div class="private-bar-heading"><span><span class="private-bar-number">'+String(i+1).padStart(2,'0')+'</span> · '+f(b.len)+' mm</span><small>'+e(b.id)+' · '+(b.kind==='offcut'?'Atgriezums':'Stienis')+'</small></div>'+
+   '<div class="private-cut-bar" aria-hidden="true">'+pieces+rest+'</div>'+
+   '<p class="private-cut-sequence">'+b.cuts.map(c=>f(c.len)).join(' + ')+' mm</p>'+
+   '<p class="private-cut-info">Zāģējumi '+f(b.cuts.reduce((n,c)=>n+c.loss,0))+' mm · Atlikums <strong>'+f(b.rest)+' mm</strong>'+(p.actual?' · Faktiskais '+f(p.actual[i])+' mm':'')+'</p></div>';
+ }).join('');
+ const metrics=[[f(total),'detaļas'],[f(p.bars.length),'gabali'],[f(totalRest)+' mm','plānotais atlikums']];
+ return '<div class="private-plan-metrics">'+metrics.map(([val,label])=>'<div class="metric"><strong>'+val+'</strong><small>'+label+'</small></div>').join('')+'</div>'+
+  (p.missing?.length?'<p class="warn">Šajā plānā neizvietotas detaļas: '+countParts(p.missing)+'</p>':'')+
+  (bars||'<p class="muted">No pieejamā materiāla detaļas nevar izvietot.</p>')+
+  '<div class="private-balance"><span>Zāģējumi <strong>'+f(totalKerf)+' mm</strong></span><span>Gatavās detaļas <strong>'+f(totalFinished)+' mm</strong></span></div>';
+}
+const planSteps=step=>'<div class="plan-steps"><span class="'+(step===1?'active':'')+'"'+(step===1?' aria-current="step"':'')+'>01 Ievade</span><span class="'+(step===2?'active':'')+'"'+(step===2?' aria-current="step"':'')+'>02 Plāns</span></div>';
 function renderPlan(){
- if(!activeMaterials().length)return '<div class="card"><h2>Garināšanas plāns</h2><p class="muted">Vispirms materiālu uzskaitē pievieno vai atjauno materiāla veidu.</p></div>';
- return '<form id="planForm" class="card"><h2>Garināšanas plāns</h2><p class="muted">Pievieno detaļas. Aprēķins nemaina noliktavu.</p><div class="grid">'+matField('planMat',planMat)+'<label>Zāģējuma platums, mm<input name="kerf" type="number" inputmode="decimal" min="0" max="30" step="0.1" required value="'+e(kerf)+'"></label></div>'+
- rows.map((r,i)=>'<div class="row"><label>Garums, mm<input name="len" type="number" inputmode="decimal" min="1" max="100000" step="0.1" required value="'+e(r.len)+'"></label><label>Daudzums<input name="qty" type="number" inputmode="numeric" min="1" max="500" step="1" required value="'+e(r.qty)+'"></label><button type="button" aria-label="Noņemt detaļu rindu '+(i+1)+'" data-act="remove-row" data-id="'+i+'"'+(rows.length===1?' disabled':'')+'>Noņemt</button></div>').join('')+
- '<div class="actions"><button type="button" data-act="add-row">Pievienot rindu</button><button class="primary" type="submit">Aprēķināt plānu</button></div></form>'+(plan?'<div class="card" id="plan-results"><h2>Griešanas shēma</h2>'+detail(plan)+'<div class="actions"><button data-act="print-plan">Drukāt griešanas sarakstu</button><button class="primary" data-act="order"'+(plan.missing.length?' disabled':'')+'>Izveidot pasūtījumu</button></div></div>':'');
+ if(!activeMaterials().length)return '<div class="card"><p class="eyebrow">Darbnīca</p><h2>Garināšana</h2><p class="muted">Vispirms materiālu uzskaitē pievieno vai atjauno materiāla veidu.</p><button class="primary" data-tab="stock">Atvērt materiālus</button></div>';
+ const form='<form id="planForm" class="card"><p class="eyebrow">Darbnīca</p><h2>Garināšana</h2>'+planSteps(1)+'<p class="muted">Izvēlies materiālu un detaļas.</p><section class="plan-section"><h3>Materiāls</h3>'+matField('planMat',planMat)+'<div class="available-line"><span>Pieejamie gabali</span><strong id="plan-availability" aria-live="polite"></strong></div></section>'+
+ '<section class="plan-section"><h3>Detaļas</h3>'+
+ rows.map((r,i)=>'<div class="row"><label>Garums (mm)<input name="len" type="number" inputmode="decimal" min="1" max="100000" step="0.1" required value="'+e(r.len)+'"></label><label>Skaits<input name="qty" type="number" inputmode="numeric" min="1" max="500" step="1" required value="'+e(r.qty)+'"></label><button class="remove-part" type="button" aria-label="Noņemt detaļu rindu '+(i+1)+'" title="Noņemt rindu" data-act="remove-row" data-id="'+i+'"'+(rows.length===1?' disabled':'')+'>'+workIcon('X')+'</button></div>').join('')+
+ '<button type="button" class="add-part" data-act="add-row">'+workIcon('Plus')+' Pievienot detaļu</button></section>'+
+ '<section class="plan-section"><label class="plan-kerf"><span>Zāģējums (mm)</span><input name="kerf" type="number" inputmode="decimal" min="0" max="30" step="0.1" required value="'+e(kerf)+'"></label></section><button class="primary full-button" type="submit">Aprēķināt plānu '+workIcon('ArrowRight')+'</button><p class="muted" style="font-size:.82rem;margin-top:8px">Aprēķins nemaina noliktavu.</p></form>';
+ const result=plan?'<section class="card" id="plan-results" aria-labelledby="plan-result-title"><p class="eyebrow">Darbnīca</p><h2 id="plan-result-title" tabindex="-1">Griešanas plāns</h2><p class="plan-status'+(plan.missing.length?' warn':'')+'">'+workIcon(plan.missing.length?'TriangleAlert':'CheckCircle2')+(plan.missing.length?'Nepietiek materiāla':'Visas detaļas ietilpst')+'</p>'+planSteps(2)+
+ '<div class="plan-edit-summary"><span><strong>Ievade:</strong> '+e(plan.materialName)+', '+countParts(plan.rows.flatMap(r=>Array(r.qty).fill(r.len)))+', zāģējums '+f(plan.kerf)+' mm</span><button type="button" data-act="edit-plan">Labot ievadi</button></div>'+privateCutDetail(plan)+
+ '<div class="result-actions"><button type="button" data-act="print-plan">'+workIcon('Download')+' Lejupielādēt PDF</button><button type="button" class="primary" data-act="order"'+(plan.missing.length||!plan.bars.length?' disabled':'')+'>Izveidot pasūtījumu</button></div></section>':'';
+ return '<div class="private-plan'+(plan?' has-result':'')+'"><div class="private-plan-grid">'+form+result+'</div></div>';
 }
 function renderOrders(){
  const names={reserved:'Rezervēts',complete:'Pabeigts',cancelled:'Atcelts'};
  const listing=state.orders.map(o=>{
   const selected=o.id===orderSelected;
   const total=o.rows?.reduce((n,r)=>n+r.qty,0)??o.bars.reduce((n,b)=>n+b.cuts.length,0);
-  return '<div class="material-entry order-entry"><button class="material-toggle" type="button" aria-expanded="'+selected+'" aria-controls="order-'+e(o.id)+'" data-act="toggle-order" data-id="'+e(o.id)+'"><span class="order-summary"><strong>'+e(o.name)+'</strong><span class="order-meta">'+e(o.id)+' · '+e(date(o.date))+' · '+e(o.materialName)+' · '+f(total)+' detaļas <span class="chip">'+e(names[o.status]||o.status)+'</span></span></span><span class="material-plus" aria-hidden="true">'+(selected?'−':'+')+'</span></button><div class="material-content" id="order-'+e(o.id)+'"'+(selected?'':' hidden')+'>'+(selected?detail(o)+'<div class="actions"><button data-act="print-order" data-id="'+e(o.id)+'">Drukāt sarakstu</button><button data-act="edit-order" data-id="'+e(o.id)+'">'+(o.status==='reserved'?'Rediģēt pasūtījumu':'Labot nosaukumu')+'</button>'+(o.status==='reserved'?'<button class="primary" data-act="complete" data-id="'+e(o.id)+'">Pabeigt griešanu</button><button class="danger" data-act="cancel" data-id="'+e(o.id)+'">Atcelt pasūtījumu</button>':'')+'</div>':'')+'</div></div>';
+  return '<div class="material-entry order-entry"><button class="material-toggle" type="button" aria-expanded="'+selected+'" aria-controls="order-'+e(o.id)+'" data-act="toggle-order" data-id="'+e(o.id)+'"><span class="order-summary"><strong>'+e(o.name)+'</strong><span class="order-meta">'+e(o.id)+' · '+e(date(o.date))+' · '+e(o.materialName)+' · '+f(total)+' detaļas <span class="chip">'+e(names[o.status]||o.status)+'</span></span></span><span class="material-plus" aria-hidden="true">'+(selected?'−':'+')+'</span></button><div class="material-content" id="order-'+e(o.id)+'"'+(selected?'':' hidden')+'>'+(selected?privateCutDetail(o)+'<div class="actions"><button data-act="print-order" data-id="'+e(o.id)+'">Drukāt sarakstu</button><button data-act="edit-order" data-id="'+e(o.id)+'">'+(o.status==='reserved'?'Rediģēt pasūtījumu':'Labot nosaukumu')+'</button>'+(o.status==='reserved'?'<button class="primary" data-act="complete" data-id="'+e(o.id)+'">Pabeigt griešanu</button><button class="danger" data-act="cancel" data-id="'+e(o.id)+'">Atcelt pasūtījumu</button>':'')+'</div>':'')+'</div></div>';
  }).join('');
  return '<div class="card order-list"><h2>Pasūtījumi</h2><p class="muted">Izvēlies pasūtījumu, lai apskatītu griešanas plānu un darbības. Rezervētie materiāli nav pieejami citiem pasūtījumiem.</p>'+(listing||'<p>Pagaidām nav neviena pasūtījuma.</p>')+'</div>';
 }
-function render(){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab==='stock'||tab==='stats';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():tab==='stats'?renderGuestStats():renderPlan();if(tab==='stats')void loadGuestStats()}
+function render(){document.querySelectorAll('#workspace [data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab!=='orders';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():tab==='stats'?renderGuestStats():renderPlan();if(tab==='plan')updatePlanAvailability();if(tab==='stats')void loadGuestStats()}
 function remember(){const form=$('#planForm');if(!form)return;planMat=$('#planMat').value;kerf=form.elements.kerf.value;rows=[...form.querySelectorAll('.row')].map(r=>({len:r.querySelector('[name=len]').value,qty:r.querySelector('[name=qty]').value}))}
-function clearPlan(){plan=null;$('#plan-results')?.remove()}
+function clearPlan(){plan=null;$('#plan-results')?.remove();$('#screen .private-plan')?.classList.remove('has-result')}
 let pdfUrl=null;
 function pdfBlob(jpegs){
  const encoder=new TextEncoder(),chunks=[], offsets=[0];let cursor=0;
@@ -521,20 +678,22 @@ function openOrderEditor(o){
  syncRemove();d.showModal();
 }
 const stockFields=b=>'<div class="grid"><label>Gabala garums, mm<input name="len" type="number" min="1" max="100000" step="0.1" required value="'+e(b?.len??'')+'"></label><label>Gabala veids<select name="kind"><option value="bar">Stienis</option><option value="offcut"'+(b?.kind==='offcut'?' selected':'')+'>Atgriezums</option></select></label></div>';
-$('#screen').addEventListener('input',ev=>{if(ev.target.closest('#planForm')){remember();clearPlan()}});
+$('#screen').addEventListener('input',ev=>{if(ev.target.closest('#planForm')){remember();clearPlan();updatePlanAvailability()}});
+$('#screen').addEventListener('change',ev=>{if(ev.target.id==='planMat'){remember();clearPlan();updatePlanAvailability()}});
 $('#screen').addEventListener('submit',ev=>{
  if(ev.target.id!=='planForm')return;ev.preventDefault();remember();const nums=rows.map(r=>({len:Number(r.len),qty:Number(r.qty)}));
  if(nums.reduce((s,x)=>s+x.qty,0)>500){note('Vienā plānā ievadi ne vairāk kā 500 detaļu.');return}
  plan={...cuttingPlan(state.stock.filter(b=>b.material===planMat&&!b.reserved),nums,Number(kerf)),material:planMat,materialName:mat(planMat).name,rows:nums,kerf:Number(kerf)};
- render();note('Garināšanas plāns sagatavots. Noliktava nav mainīta.');
+ render();note('Garināšanas plāns sagatavots. Noliktava nav mainīta.');if(matchMedia('(max-width:720px)').matches){$('#plan-result-title')?.focus();window.scrollTo(0,0)}
 });
-document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;remember();tab=b.dataset.tab;render();note('')});
+$('#workspace').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;remember();tab=b.dataset.tab;$('#work-account').open=false;render();note('');window.scrollTo(0,0)});
 $('#screen').addEventListener('click',ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;const {act,id}=b.dataset;
+ if(act==='edit-plan'){remember();clearPlan();render();$('#planMat')?.focus();window.scrollTo(0,0);note('');return}
  if(act==='refresh-guest-stats'){void loadGuestStats();return}
  if(act==='toggle-order'){orderSelected=orderSelected===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-order]')].find(x=>x.dataset.id===id)?.focus();return}
   if(act==='toggle-material'){stockMat=stockMat===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-material]')].find(x=>x.dataset.id===id)?.focus();return}
- if(act==='add-row'||act==='remove-row'){remember();plan=null;if(act==='add-row')rows.push({len:'',qty:'1'});else rows.splice(Number(id),1);render();return}
+ if(act==='add-row'||act==='remove-row'){remember();plan=null;if(act==='add-row')rows.push({len:'',qty:'1'});else rows.splice(Number(id),1);render();if(act==='add-row')$('#planForm .row:last-of-type [name=len]')?.focus();return}
  if(act==='add-material')show('Jauns materiāla veids','<label>Nosaukums un izmērs<input name="name" maxlength="100" required placeholder="Piemēram, profils 40 × 20 × 2 mm"></label>',async fd=>{
   const name=String(fd.get('name')).trim();const existing=state.materials.find(m=>m.name.toLowerCase()===name.toLowerCase());if(existing?.archived)throw Error('Šis veids jau ir arhīvā. Atjauno to saraksta apakšā.');if(!name||existing)throw Error('Ievadi jaunu materiāla nosaukumu.');
   stockMat=await commit(s=>{const id='T-'+nextId(s);s.materials.push({id,name});return id});plan=null;return 'Materiāla veids pievienots.';
