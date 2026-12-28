@@ -105,7 +105,19 @@ body:not(.public-view)>header{display:none}
 #workspace .plan-status svg{width:18px;height:18px}
 #workspace .plan-edit-summary{display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0 16px;margin:0 0 8px;line-height:1.4;font-size:.87rem}
 #workspace .plan-edit-summary button{color:var(--green);text-decoration:underline;background:none;border:0;white-space:nowrap;padding:4px 2px}
-#workspace .private-part+.private-part,.order-edit-dialog .edit-part+.edit-part{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#workspace .cut-material-group,.order-edit-dialog .cut-material-group{border-bottom:1px solid var(--line);margin:0;padding:0}
+#workspace .cut-material-group>summary,.order-edit-dialog .cut-material-group>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;cursor:pointer}
+#workspace .cut-material-group>summary::-webkit-details-marker,.order-edit-dialog .cut-material-group>summary::-webkit-details-marker{display:none}
+#workspace .cut-group-head,.order-edit-dialog .cut-group-head{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#workspace .cut-group-count,.order-edit-dialog .cut-group-count{font-size:.84rem;color:var(--muted)}
+#workspace .cut-group-chevron,.order-edit-dialog .cut-group-chevron{flex:none;font-size:1.35rem;line-height:1;color:var(--green)}
+#workspace .cut-material-group[open] .cut-group-chevron,.order-edit-dialog .cut-material-group[open] .cut-group-chevron{transform:rotate(180deg)}
+#workspace .cut-group-body,.order-edit-dialog .cut-group-body{padding:0 2px 14px}
+#workspace .cut-group-actions,.order-edit-dialog .cut-group-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#workspace .cut-group-remove,.order-edit-dialog .cut-group-remove{font-size:.78rem;color:var(--muted);background:transparent;border:0;padding:8px 0}
+#workspace .cut-add-material,.order-edit-dialog .cut-add-material{margin-top:14px}
+#workspace .cut-all-types,.order-edit-dialog .cut-all-types{font-size:.8rem;margin-top:10px}
+.order-edit-dialog .edit-part+.edit-part{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 #workspace .multi-result+.multi-result{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
 #workspace .private-plan-metrics{display:grid;grid-template-columns:.82fr .82fr 1.36fr;padding:12px 0;margin-bottom:7px}
 #workspace .private-plan-metrics .metric strong{font-size:clamp(1.15rem,4vw,1.9rem)}
@@ -398,7 +410,7 @@ async function loadGuestStats(){
 function renderGuestStats(){
  return '<section class="card"><div class="materials-head"><h2>Viesu statistika</h2><button type="button" data-act="refresh-guest-stats">Atjaunot statistiku</button></div><p class="muted">Tikai viesu veiksmīgi izveidoto plānu un PDF lejupielādes pogas nospiešanas reižu skaits. Uzskaites dienas pēc Latvijas laika. Automātiski pieprasījumi un atkārtoti aprēķini var palielināt skaitu.</p><div id="guest-stats-body" aria-live="polite"></div></section>';
 }
-let tab='stock',stockMat=null,orderSelected=null,planMat=null,kerf='3',rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}],plan=null;
+let tab='stock',stockMat=null,orderSelected=null,planMat=null,planOpen=undefined,kerf='3',rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}],plan=null;
 function note(msg){$('#notice').textContent=msg}
 async function request(path,options={}){
  if(path.startsWith('/auth/')||!session)return rawRequest(path,options);
@@ -447,7 +459,7 @@ async function commit(operation){
  state=saved[0].payload;revision=saved[0].revision;return result;
 }
 function resetPrivateMemory(){
- session=null;state=null;revision=null;plan=null;tab='stock';stockMat=null;orderSelected=null;planMat=null;kerf='3';rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}];
+ session=null;state=null;revision=null;plan=null;tab='stock';stockMat=null;orderSelected=null;planMat=null;planOpen=undefined;kerf='3';rows=[{len:'650',qty:'4'},{len:'420',qty:'2'}];
  statsRequest++;refreshInFlight=null;
  for(const id of ['#dialog','#print-preview']){const d=$(id);if(d.open)d.close()}
  $('#dialog').replaceChildren();$('#screen').replaceChildren();$('#metrics').replaceChildren();$('#print-area').replaceChildren();$('#print-preview-body').replaceChildren();
@@ -500,7 +512,9 @@ function activeMaterials(s=state){return s.materials.filter(m=>!m.archived)}
 function syncMaterialSelection(){
  if(stockMat&&!activeMaterials().some(m=>m.id===stockMat))stockMat=null;
  if(!activeMaterials().some(m=>m.id===planMat))planMat=activeMaterials()[0]?.id;
- rows=rows.map(r=>({...r,material:r.material??planMat}));
+ rows=rows.map(r=>({...r,material:r.material??planMat??''}));
+ if(planOpen===undefined)planOpen=rows[0]?.material??null;
+ if(planOpen!==null&&!rows.some(r=>r.material===planOpen))planOpen=null;
 }
 function setMaterialArchived(s,id,archived){
  const m=s.materials.find(m=>m.id===id);
@@ -568,18 +582,71 @@ function detail(p){
 }
 const workIcons={"Layers": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/></svg>", "ClipboardList": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/></svg>", "CircleUserRound": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M17.925 20.056a6 6 0 0 0-11.851.001\"/><circle cx=\"12\" cy=\"11\" r=\"4\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg>", "Ruler": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z\"/><path d=\"m14.5 12.5 2-2\"/><path d=\"m11.5 9.5 2-2\"/><path d=\"m8.5 6.5 2-2\"/><path d=\"m17.5 15.5 2-2\"/></svg>", "ArrowRight": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg>", "Plus": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>", "Download": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/></svg>", "CheckCircle2": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>", "TriangleAlert": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg>", "X": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>"};
 const workIcon=name=>workIcons[name]||'';
-function privateMaterialSelect(material){
- const exists=activeMaterials().some(m=>m.id===material);
- return '<select name="material" required><option value=""'+(exists?'':' selected')+'>Izvēlies materiālu</option>'+opts(material)+'</select>';
+function groupRows(list){
+ const groups=new Map();
+ for(const r of list){const key=r.material??'';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}
+ return [...groups].map(([material,parts])=>({material,parts}));
 }
-function updatePlanAvailability(){
- for(const row of document.querySelectorAll('#planForm .private-part')){
-  const material=row.querySelector('[name=material]').value,out=row.querySelector('.plan-available');
-  const available=state.stock.filter(b=>b.material===material&&!b.reserved);
+function groupCount(parts){return parts.reduce((n,r)=>n+(Number.isInteger(Number(r.qty))&&Number(r.qty)>0?Number(r.qty):0),0)}
+function groupedInputs(list,opened,mode='plan'){
+ const groups=groupRows(list),used=new Set(groups.map(g=>g.material));
+ const available=activeMaterials().filter(m=>!used.has(m.id));
+ let index=0;
+ const accordion=groups.map(g=>{
+  const material=g.material,m=mat(material),valid=m&&!m.archived;
+  const isOpen=opened===material;
+  const parts=g.parts.map(row=>{
+   const i=index++;
+   return '<div class="row"><label>Garums (mm)<input name="len" type="number" inputmode="decimal" min="1" max="100000" step="0.001" required value="'+e(row.len)+'"></label><label>Skaits<input name="qty" type="number" inputmode="numeric" min="1" max="500" step="1" required value="'+e(row.qty)+'"></label><button class="remove-part" type="button" aria-label="Noņemt detaļu rindu" title="Noņemt rindu" data-group-action="remove-row" data-index="'+i+'"'+(g.parts.length===1?' disabled':'')+'>'+workIcon('X')+'</button></div>';
+  }).join('');
+  return '<details class="cut-material-group" name="'+mode+'-materials" data-group-material="'+e(material)+'"'+(isOpen?' open':'')+'><summary><span class="cut-group-head"><strong>'+e(m?.name||'Materiāls nav izvēlēts')+'</strong><small class="cut-group-count">'+f(groupCount(g.parts))+' detaļas'+(valid?'':' · Nav aktīvs')+'</small></span><span class="cut-group-chevron" aria-hidden="true">⌄</span></summary><div class="cut-group-body">'+(valid?'<div class="available-line"><span>'+(mode==='edit'?'Pieejamie un rezervētie gabali':'Pieejamie gabali')+'</span><strong class="plan-available"></strong></div>':'<p class="warn">Šis materiāls vairs nav aktīvs. Noņem to no plāna un pievieno pieejamu veidu.</p>')+'<div class="cut-group-parts">'+parts+'</div><div class="cut-group-actions"><button type="button" class="add-part" data-group-action="add-row">'+workIcon('Plus')+' Pievienot detaļu</button><button type="button" class="cut-group-remove" data-group-action="remove-group">Noņemt no plāna</button></div></div></details>';
+ }).join('');
+ return '<div class="cut-groups">'+accordion+'</div>'+(available.length?'<label class="cut-add-material">Pievienot materiāla veidu<select data-group-add><option value="">Izvēlies materiālu…</option>'+available.map(m=>'<option value="'+e(m.id)+'">'+e(m.name)+'</option>').join('')+'</select></label>':(!groups.length?'<p class="muted">Nav pieejamu materiālu veidu.</p>':'<p class="muted cut-all-types">Visi materiālu veidi ir pievienoti.</p>'));
+}
+function readGroupedRows(root){
+ return [...root.querySelectorAll('.cut-material-group')].flatMap(g=>[...g.querySelectorAll('.row')].map(r=>({material:g.dataset.groupMaterial,len:r.querySelector('[name=len]').value,qty:r.querySelector('[name=qty]').value})));
+}
+function getOpenGroup(root){return root.querySelector('.cut-material-group[open]')?.dataset.groupMaterial??null}
+function updateGroupedAvailability(root,orderId=null){
+ for(const group of root.querySelectorAll('.cut-material-group')){
+  const material=group.dataset.groupMaterial,out=group.querySelector('.plan-available');
+  const requested=[...group.querySelectorAll('[name=qty]')].map(x=>({qty:x.value}));
+  const counter=group.querySelector('.cut-group-count'),m=mat(material);
+  counter.textContent=f(groupCount(requested))+' detaļas'+(m&&!m.archived?'':' · Nav aktīvs');
+  if(!out)continue;
+  const available=state.stock.filter(b=>b.material===material&&(!b.reserved||(orderId&&b.reserved===orderId)));
   const lengths=stockGroups(available).sort((a,b)=>b.length-a.length||b[0].len-a[0].len);
   out.textContent=lengths.length===1?f(lengths[0].length)+' × '+f(lengths[0][0].len)+' mm':lengths.length?f(available.length)+' gab. · '+f(available.reduce((n,b)=>n+b.len,0)/1000)+' m':'Nav pieejamu gabalu';
   out.title=lengths.map(xs=>f(xs.length)+' × '+f(xs[0].len)+' mm').join(', ');
  }
+}
+function updatePlanAvailability(){const form=$('#planForm');if(form)updateGroupedAvailability(form)}
+function openOnly(root,target){
+ for(const d of root.querySelectorAll('.cut-material-group'))if(d!==target&&d.open)d.open=false;
+ target.open=true;
+}
+function validateGroupedInputs(form){
+ const invalid=[...form.querySelectorAll('input[required]')].find(input=>!input.validity.valid);
+ if(!invalid)return true;
+ const group=invalid.closest('.cut-material-group');if(group)openOnly(form,group);
+ invalid.focus();invalid.reportValidity();return false;
+}
+function changeGroupedRows(list,act,material,index){
+ if(act==='add-group'){
+  if(list.length>=500||!activeMaterials().some(m=>m.id===material)||list.some(r=>r.material===material))return null;
+  return {rows:[...list,{material,len:'',qty:'1'}],open:material};
+ }
+ if(act==='add-row'){
+  if(list.length>=500||!list.some(r=>r.material===material))return null;
+  return {rows:[...list,{material,len:'',qty:'1'}],open:material};
+ }
+ if(act==='remove-row'&&list[index]?.material===material&&list.filter(r=>r.material===material).length>1)return {rows:list.filter((_,i)=>i!==index),open:material};
+ if(act==='remove-group')return {rows:list.filter(r=>r.material!==material),open:null};
+ return null;
+}
+function focusGroupLast(root,material){
+ const group=[...root.querySelectorAll('.cut-material-group')].find(g=>g.dataset.groupMaterial===material);
+ if(group){openOnly(root,group);[...group.querySelectorAll('[name=len]')].at(-1)?.focus()}
 }
 function privateCutDetail(p){
  if(p.groups)return p.groups.map(g=>'<section class="multi-result"><h3>'+e(g.materialName)+'</h3><p class="muted">Vajadzīgs: '+countParts(g.rows.flatMap(r=>Array(r.qty).fill(r.len)))+'</p>'+privateCutDetail(g)+'</section>').join('');
@@ -607,10 +674,8 @@ function privateCutDetail(p){
 const planSteps=step=>'<div class="plan-steps"><span class="'+(step===1?'active':'')+'"'+(step===1?' aria-current="step"':'')+'>01 Ievade</span><span class="'+(step===2?'active':'')+'"'+(step===2?' aria-current="step"':'')+'>02 Plāns</span></div>';
 function renderPlan(){
  if(!activeMaterials().length)return '<div class="card"><p class="eyebrow">Darbnīca</p><h2>Garināšana</h2><p class="muted">Vispirms materiālu uzskaitē pievieno vai atjauno materiāla veidu.</p><button class="primary" data-tab="stock">Atvērt materiālus</button></div>';
- const form='<form id="planForm" class="card"><p class="eyebrow">Darbnīca</p><h2>Garināšana</h2>'+planSteps(1)+'<p class="muted">Izvēlies materiālu katrai detaļu rindai. Vienāda veida detaļas tiks aprēķinātas kopā.</p>'+
- '<section class="plan-section"><h3>Materiāli un detaļas</h3>'+
- rows.map((r,i)=>'<div class="private-part"><label>Materiāla veids'+privateMaterialSelect(r.material??planMat)+'</label><div class="available-line"><span>Pieejamie gabali</span><strong class="plan-available" aria-live="polite"></strong></div><div class="row"><label>Garums (mm)<input name="len" type="number" inputmode="decimal" min="1" max="100000" step="0.1" required value="'+e(r.len)+'"></label><label>Skaits<input name="qty" type="number" inputmode="numeric" min="1" max="500" step="1" required value="'+e(r.qty)+'"></label><button class="remove-part" type="button" aria-label="Noņemt detaļu rindu '+(i+1)+'" title="Noņemt rindu" data-act="remove-row" data-id="'+i+'"'+(rows.length===1?' disabled':'')+'>'+workIcon('X')+'</button></div></div>').join('')+
- '<button type="button" class="add-part" data-act="add-row">'+workIcon('Plus')+' Pievienot detaļu / materiālu</button></section>'+
+ const form='<form id="planForm" class="card" novalidate><p class="eyebrow">Darbnīca</p><h2>Garināšana</h2>'+planSteps(1)+'<p class="muted">Izvēlies materiālu veidus. Atver veidu, lai ievadītu tā detaļas.</p>'+
+ '<section class="plan-section"><h3>Materiāli un detaļas</h3>'+groupedInputs(rows,planOpen)+'</section>'+
  '<section class="plan-section"><label class="plan-kerf"><span>Zāģējums (mm)</span><input name="kerf" type="number" inputmode="decimal" min="0" max="30" step="0.1" required value="'+e(kerf)+'"></label></section><button class="primary full-button" type="submit">Aprēķināt plānu '+workIcon('ArrowRight')+'</button><p class="muted" style="font-size:.82rem;margin-top:8px">Aprēķins nemaina noliktavu.</p></form>';
  const result=plan?'<section class="card" id="plan-results" aria-labelledby="plan-result-title"><p class="eyebrow">Darbnīca</p><h2 id="plan-result-title" tabindex="-1">Griešanas plāns</h2><p class="plan-status'+(plan.missing.length?' warn':'')+'">'+workIcon(plan.missing.length?'TriangleAlert':'CheckCircle2')+(plan.missing.length?'Nepietiek materiāla':'Visas detaļas ietilpst')+'</p>'+planSteps(2)+
  '<div class="plan-edit-summary"><span><strong>Ievade:</strong> '+f(plan.groups.length)+' materiālu veidi, '+f(plan.rows.reduce((n,r)=>n+r.qty,0))+' detaļas'+', zāģējums '+f(plan.kerf)+' mm</span><button type="button" data-act="edit-plan">Labot ievadi</button></div>'+privateCutDetail(plan)+
@@ -627,7 +692,7 @@ function renderOrders(){
  return '<div class="card order-list"><h2>Pasūtījumi</h2><p class="muted">Izvēlies pasūtījumu, lai apskatītu griešanas plānu un darbības. Rezervētie materiāli nav pieejami citiem pasūtījumiem.</p>'+(listing||'<p>Pagaidām nav neviena pasūtījuma.</p>')+'</div>';
 }
 function render(){document.querySelectorAll('#workspace [data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===tab)));stat();$('#metrics').hidden=tab!=='orders';$('#screen').innerHTML=tab==='stock'?renderStock():tab==='orders'?renderOrders():tab==='stats'?renderGuestStats():renderPlan();if(tab==='plan')updatePlanAvailability();if(tab==='stats')void loadGuestStats();savePrivateDraft()}
-function remember(){const form=$('#planForm');if(!form)return;kerf=form.elements.kerf.value;rows=[...form.querySelectorAll('.private-part')].map(r=>({material:r.querySelector('[name=material]').value,len:r.querySelector('[name=len]').value,qty:r.querySelector('[name=qty]').value}));planMat=rows[0]?.material??planMat}
+function remember(){const form=$('#planForm');if(!form)return;kerf=form.elements.kerf.value;rows=readGroupedRows(form);planOpen=getOpenGroup(form);planMat=rows[0]?.material??planMat}
 function clearPlan(){plan=null;$('#plan-results')?.remove();$('#screen .private-plan')?.classList.remove('has-result')}
 function buildPrivatePlan(){
  if(String(kerf).trim()===''||rows.some(r=>String(r.len).trim()===''||String(r.qty).trim()===''))return null;
@@ -637,7 +702,7 @@ function buildPrivatePlan(){
 }
 function savePrivateDraft(){
  if(!session||!state||$('#workspace').hidden)return;
- tabWrite(TAB_PRIVATE,{owner:session.user.id,tab,stockMat,orderSelected,planMat,kerf:String(kerf),rows:rows.map(r=>({material:r.material??planMat,len:String(r.len),qty:String(r.qty)})),calculated:!!plan});
+ tabWrite(TAB_PRIVATE,{owner:session.user.id,tab,stockMat,orderSelected,planMat,planOpen,kerf:String(kerf),rows:rows.map(r=>({material:r.material??planMat,len:String(r.len),qty:String(r.qty)})),calculated:!!plan});
 }
 function restorePrivateDraft(){
  const saved=tabRead(TAB_PRIVATE);
@@ -647,7 +712,8 @@ function restorePrivateDraft(){
  orderSelected=typeof saved.orderSelected==='string'&&state.orders.some(o=>o.id===saved.orderSelected)?saved.orderSelected:null;
  planMat=typeof saved.planMat==='string'?saved.planMat:planMat;
  if(typeof saved.kerf==='string'&&saved.kerf.length<=30)kerf=saved.kerf;
- if(Array.isArray(saved.rows)&&saved.rows.length>0&&saved.rows.length<=500&&saved.rows.every(r=>r&&typeof r.len==='string'&&r.len.length<=30&&typeof r.qty==='string'&&r.qty.length<=10))rows=saved.rows.map(r=>({material:typeof r.material==='string'?r.material:planMat,len:r.len,qty:r.qty}));
+ if(Array.isArray(saved.rows)&&saved.rows.length<=500&&saved.rows.every(r=>r&&typeof r.len==='string'&&r.len.length<=30&&typeof r.qty==='string'&&r.qty.length<=10))rows=saved.rows.map(r=>({material:typeof r.material==='string'?r.material:planMat,len:r.len,qty:r.qty}));
+ planOpen=saved.planOpen===null||typeof saved.planOpen==='string'?saved.planOpen:undefined;
  const stillActive=rows.every(r=>activeMaterials().some(m=>m.id===(r.material??planMat)));
  syncMaterialSelection();
  if(saved.calculated&&stillActive)plan=buildPrivatePlan();
@@ -780,56 +846,85 @@ function openOrderEditor(o){
  }
  const d=$('#dialog');
  let preview=null,previewRevision=null;
- const editRow=r=>'<div class="edit-part"><label>Materiāla veids'+privateMaterialSelect(r.material)+'</label><div class="row"><label>Garums, mm<input name="len" type="number" inputmode="decimal" min="1" max="100000" step="0.001" required value="'+e(r.len??'')+'"></label><label>Daudzums<input name="qty" type="number" min="1" max="500" step="1" required value="'+e(r.qty??1)+'"></label><button type="button" data-edit-remove aria-label="Noņemt detaļu rindu">Noņemt</button></div></div>';
  const startRows=planRows(o).length?planRows(o):[{material:o.material,len:'',qty:1}];
  d.classList.add('order-edit-dialog');
- d.innerHTML='<form id="orderEditForm"><h2>Rediģēt '+e(o.id)+'</h2><p class="muted">Labo tikai vēl nesagrieztu pasūtījumu. Vecie rezervētie gabali tiks iekļauti pārrēķinā. Noliktava nemainīsies, kamēr neapstiprināsi labojumu.</p><label>Pasūtījuma nosaukums<input name="name" maxlength="100" required value="'+e(o.name)+'"></label><div class="grid" style="margin-top:10px"><label>Zāģējuma platums, mm<input name="kerf" type="number" min="0" max="30" step="0.1" required value="'+e(o.kerf)+'"></label></div><div class="edit-fields">'+startRows.map(editRow).join('')+'</div><div class="actions"><button type="button" data-edit-add>Pievienot rindu</button><button type="button" data-edit-preview>Aprēķināt plānu</button></div><div class="edit-preview" aria-live="polite"></div><p id="formError" class="warn" role="alert"></p><div class="actions"><button class="primary" type="submit" disabled>Saglabāt labojumu</button><button type="button" id="closeDialog">Aizvērt</button></div></form>';
+ d.innerHTML='<form id="orderEditForm" novalidate><h2>Rediģēt '+e(o.id)+'</h2><p class="muted">Labo tikai vēl nesagrieztu pasūtījumu. Vecie rezervētie gabali tiks iekļauti pārrēķinā. Noliktava nemainīsies, kamēr neapstiprināsi labojumu.</p><label>Pasūtījuma nosaukums<input name="name" maxlength="100" required value="'+e(o.name)+'"></label><div class="grid" style="margin-top:10px"><label>Zāģējuma platums, mm<input name="kerf" type="number" min="0" max="30" step="0.1" required value="'+e(o.kerf)+'"></label></div><div class="edit-fields">'+groupedInputs(startRows,startRows[0]?.material??null,'edit')+'</div><div class="actions"><button type="button" data-edit-preview>Aprēķināt plānu</button></div><div class="edit-preview" aria-live="polite"></div><p id="formError" class="warn" role="alert"></p><div class="actions"><button class="primary" type="submit" disabled>Saglabāt labojumu</button><button type="button" id="closeDialog">Aizvērt</button></div></form>';
  const form=d.querySelector('form'),fields=form.querySelector('.edit-fields'),out=form.querySelector('.edit-preview'),error=form.querySelector('#formError'),save=form.querySelector('[type=submit]'),close=form.querySelector('#closeDialog');
- function syncRemove(){const buttons=fields.querySelectorAll('[data-edit-remove]');buttons.forEach(b=>b.disabled=buttons.length===1)}
  function invalidate(){preview=null;previewRevision=null;save.disabled=true;out.replaceChildren();error.textContent=''}
- function read(){const fd=new FormData(form);return {name:String(fd.get('name')).trim(),kerf:Number(fd.get('kerf')),rows:[...fields.querySelectorAll('.edit-part')].map(r=>({material:r.querySelector('[name=material]').value,len:Number(r.querySelector('[name=len]').value),qty:Number(r.querySelector('[name=qty]').value)}))}}
- form.addEventListener('input',invalidate);
- form.addEventListener('change',invalidate);
+ function read(){const fd=new FormData(form);return {name:String(fd.get('name')).trim(),kerf:Number(fd.get('kerf')),rows:readGroupedRows(fields).map(r=>({material:r.material,len:Number(r.len),qty:Number(r.qty)}))}}
+ function redraw(next,focus){
+  invalidate();fields.innerHTML=groupedInputs(next.rows,next.open,'edit');updateGroupedAvailability(fields,o.id);
+  if(focus)focusGroupLast(fields,next.open);
+ }
+ form.addEventListener('input',()=>{invalidate();updateGroupedAvailability(fields,o.id)});
+ form.addEventListener('change',ev=>{
+  if(!ev.target.matches('[data-group-add]')||!ev.target.value)return;
+  const next=changeGroupedRows(readGroupedRows(fields),'add-group',ev.target.value);
+  if(next)redraw(next,true);else ev.target.value='';
+ });
+ form.addEventListener('toggle',ev=>{if(ev.target.matches('.cut-material-group')&&ev.target.open)openOnly(fields,ev.target)},true);
  form.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b===close){d.close();return}
-  if(b.hasAttribute('data-edit-add')){invalidate();fields.insertAdjacentHTML('beforeend',editRow({material:fields.lastElementChild?.querySelector('[name=material]')?.value??startRows[0].material}));syncRemove();fields.lastElementChild.querySelector('input').focus();return}
-  if(b.hasAttribute('data-edit-remove')&&!b.disabled){invalidate();b.closest('.edit-part').remove();syncRemove();return}
+  if(b.hasAttribute('data-group-action')){
+   const act=b.dataset.groupAction,g=b.closest('.cut-material-group');
+   const next=changeGroupedRows(readGroupedRows(fields),act,g.dataset.groupMaterial,Number(b.dataset.index));
+   if(next)redraw(next,act==='add-row');else error.textContent='Neizdevās mainīt rindu.';
+   return;
+  }
   if(b.hasAttribute('data-edit-preview')){
-   invalidate();if(!form.reportValidity())return;
+   invalidate();if(!validateGroupedInputs(form))return;
    try{const x=read();preview=makeOrderEditPlan(state,o.id,x.rows,x.kerf);previewRevision=revision;out.innerHTML='<h3>Jaunais griešanas plāns</h3>'+detail(preview)+(preview.bars.some(b=>{const c=b.cuts.at(-1);return c&&b.rest===0&&c.loss>0&&c.loss<preview.kerf})?'<p class="muted">Pēdējā griezumā pie gala zāģējuma zudums var būt mazāks par ripas platumu.</p>':'');save.disabled=preview.missing.length>0||!preview.bars.length;if(save.disabled)error.textContent='Trūkst materiāla. Vecais pasūtījums un rezervācija netiks mainīti.';}
    catch(err){error.textContent=err.message}
   }
  });
  form.onsubmit=async ev=>{
-  ev.preventDefault();if(!preview||preview.missing.length||!form.reportValidity())return;
+  ev.preventDefault();if(!preview||preview.missing.length||!validateGroupedInputs(form))return;
   const x=read(),p=preview;
   if(previewRevision!==revision){invalidate();error.textContent='Atlikumi ir mainījušies. Aprēķini plānu vēlreiz.';return}
   const lock=ev=>ev.preventDefault();d.addEventListener('cancel',lock);
   const controls=[...form.querySelectorAll('input,select,button')];controls.forEach(b=>b.disabled=true);
   try{await commit(s=>applyOrderEdit(s,o.id,p,x.name));plan=null;orderSelected=o.id;d.close();render();note('Pasūtījums '+o.id+' labots. Materiālu rezervācija atjaunota.')}
   catch(err){invalidate();error.textContent=err.message}
-  finally{controls.forEach(b=>b.disabled=false);syncRemove();save.disabled=true;d.removeEventListener('cancel',lock)}
+  finally{controls.forEach(b=>b.disabled=false);for(const g of fields.querySelectorAll('.cut-material-group'))if(g.querySelectorAll('.row').length===1)g.querySelector('[data-group-action=remove-row]').disabled=true;save.disabled=true;d.removeEventListener('cancel',lock)}
  };
- syncRemove();d.showModal();
+ updateGroupedAvailability(fields,o.id);d.showModal();
 }
 const stockFields=b=>'<div class="grid"><label>Gabala garums, mm<input name="len" type="number" min="1" max="100000" step="0.1" required value="'+e(b?.len??'')+'"></label><label>Gabala veids<select name="kind"><option value="bar">Stienis</option><option value="offcut"'+(b?.kind==='offcut'?' selected':'')+'>Atgriezums</option></select></label></div>';
 $('#screen').addEventListener('input',ev=>{if(ev.target.closest('#planForm')){remember();clearPlan();updatePlanAvailability();savePrivateDraft()}});
-$('#screen').addEventListener('change',ev=>{if(ev.target.closest('#planForm')&&ev.target.name==='material'){remember();clearPlan();updatePlanAvailability();savePrivateDraft()}});
+$('#screen').addEventListener('change',ev=>{
+ const select=ev.target.closest('#planForm [data-group-add]');if(!select||!select.value)return;
+ remember();const next=changeGroupedRows(rows,'add-group',select.value);
+ if(!next){note('Neizdevās pievienot materiāla veidu.');select.value='';return}
+ rows=next.rows;planOpen=next.open;clearPlan();render();focusGroupLast($('#planForm'),planOpen);
+});
+$('#screen').addEventListener('toggle',ev=>{
+ const group=ev.target;if(!group.matches('#planForm .cut-material-group'))return;
+ const form=group.closest('form');if(group.open)openOnly(form,group);
+ planOpen=getOpenGroup(form);savePrivateDraft();
+},true);
+$('#screen').addEventListener('click',ev=>{
+ const b=ev.target.closest('#planForm [data-group-action]');if(!b)return;
+ const g=b.closest('.cut-material-group'),act=b.dataset.groupAction;remember();
+ const next=changeGroupedRows(rows,act,g.dataset.groupMaterial,Number(b.dataset.index));
+ if(!next){note('Vienā plānā ievadi ne vairāk kā 500 rindas.');return}
+ rows=next.rows;planOpen=next.open;clearPlan();render();
+ if(act==='add-row')focusGroupLast($('#planForm'),planOpen);
+ if(act==='remove-group')$('#planForm [data-group-add]')?.focus();
+});
 $('#screen').addEventListener('submit',ev=>{
- if(ev.target.id!=='planForm')return;ev.preventDefault();remember();const nums=rows.map(r=>({len:Number(r.len),qty:Number(r.qty)}));
+ if(ev.target.id!=='planForm')return;ev.preventDefault();if(!validateGroupedInputs(ev.target)){remember();savePrivateDraft();return}remember();const nums=rows.map(r=>({len:Number(r.len),qty:Number(r.qty)}));
  if(nums.reduce((s,x)=>s+x.qty,0)>500){note('Vienā plānā ievadi ne vairāk kā 500 detaļu.');return}
- plan=buildPrivatePlan();if(!plan){note('Pārbaudi detaļu garumus, skaitu un zāģējuma platumu.');savePrivateDraft();return}
+ plan=buildPrivatePlan();if(!plan){note('Pievieno vismaz vienu aktīvu materiālu un pārbaudi detaļu garumus, skaitu un zāģējuma platumu.');savePrivateDraft();return}
  render();note('Garināšanas plāns sagatavots. Noliktava nav mainīta.');if(matchMedia('(max-width:720px)').matches){$('#plan-result-title')?.focus();window.scrollTo(0,0)}
 });
 $('#workspace').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;remember();tab=b.dataset.tab;$('#work-account').open=false;render();note('');window.scrollTo(0,0)});
 $('#screen').addEventListener('click',ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;const {act,id}=b.dataset;
- if(act==='edit-plan'){remember();clearPlan();render();$('#planForm select[name=material]')?.focus();window.scrollTo(0,0);note('');return}
+ if(act==='edit-plan'){remember();clearPlan();render();$('#planForm .cut-material-group[open] summary')?.focus();window.scrollTo(0,0);note('');return}
  if(act==='refresh-guest-stats'){void loadGuestStats();return}
  if(act==='toggle-order'){orderSelected=orderSelected===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-order]')].find(x=>x.dataset.id===id)?.focus();return}
   if(act==='toggle-material'){stockMat=stockMat===id?null:id;render();[...document.querySelectorAll('[data-act=toggle-material]')].find(x=>x.dataset.id===id)?.focus();return}
- if(act==='add-row'||act==='remove-row'){remember();plan=null;if(act==='add-row'&&rows.length>=500){note('Vienā plānā ievadi ne vairāk kā 500 rindas.');return}if(act==='add-row')rows.push({material:rows.at(-1)?.material??planMat,len:'',qty:'1'});else rows.splice(Number(id),1);render();if(act==='add-row')[...document.querySelectorAll('#planForm [name=len]')].at(-1)?.focus();return}
  if(act==='add-material')show('Jauns materiāla veids','<label>Nosaukums un izmērs<input name="name" maxlength="100" required placeholder="Piemēram, profils 40 × 20 × 2 mm"></label>',async fd=>{
   const name=String(fd.get('name')).trim();const existing=state.materials.find(m=>m.name.toLowerCase()===name.toLowerCase());if(existing?.archived)throw Error('Šis veids jau ir arhīvā. Atjauno to saraksta apakšā.');if(!name||existing)throw Error('Ievadi jaunu materiāla nosaukumu.');
   stockMat=await commit(s=>{const id='T-'+nextId(s);s.materials.push({id,name});return id});plan=null;return 'Materiāla veids pievienots.';
