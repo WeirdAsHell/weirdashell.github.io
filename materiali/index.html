@@ -162,6 +162,9 @@ body:not(.public-view) #dialog input,body:not(.public-view) #dialog select{borde
 }
 @media(max-width:360px){#workspace{padding-left:14px;padding-right:14px}#workspace .private-plan-metrics .metric strong{font-size:1rem}#workspace .plan-steps{gap:20px}#workspace #planForm .row{gap:6px}#workspace .private-cut-bar{height:32px}}
 
+
+/* Prevent Safari focus zoom for the sign-in fields; retain normal pinch zoom. */
+#login input{font-size:16px}
 </style></head>
 <body class="public-view"><header><div class="header"><div class="brand">Garāžas Studija <span class="badge">Darbnīcas rīki</span></div><h1>Materiāli un garināšana</h1><p>Profilu noliktava, griešanas plāni un darbnīcas pasūtījumi.</p></div></header>
 <main id="auth-screen"><div class="guest-brand"><img src="/img/Garazas_Studija_Logo.png" alt="Garāžas Studija" decoding="async"></div><section class="card guest-card" id="guest"><h1>Garināšanas plāns</h1>
